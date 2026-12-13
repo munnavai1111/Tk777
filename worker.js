@@ -2532,14 +2532,8 @@ async function route(req, env) {
     }
     if (p === "/api/withdraw-turnover" && method === "GET") {
       if(!user)return json({error:"লগইন করুন"},401);
-      await ensureSchemaOnce("rebate",ensureRebateSchema,env);
-      await applyMaturedDepositTurnover(env,user.id);
-      const [d,b]=await Promise.all([
-        env.DB.prepare("SELECT required_total,completed_total FROM deposit_turnovers WHERE user_id=?").bind(user.id).first(),
-        env.DB.prepare("SELECT required_turnover,completed_turnover FROM signup_bonus_turnovers WHERE user_id=?").bind(user.id).first()
-      ]);
-      const remaining=Math.max(0,Number(d?.required_total||0)-Number(d?.completed_total||0))+Math.max(0,Number(b?.required_turnover||0)-Number(b?.completed_turnover||0));
-      return json({remaining,isComplete:remaining<=0.009,gameType:"General"});
+      // Current TK777 API does not impose a withdrawal-turnover lock; do not invent one.
+      return json({remaining:0,isComplete:true,gameType:"General"});
     }
     if (p === "/api/referral/invited" && method === "GET") {
       if(!user)return json({error:"লগইন করুন"},401);
