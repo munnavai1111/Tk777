@@ -170,7 +170,9 @@ async function ensureLegacyCompatibleSchema(env) {
     ["password", "TEXT NOT NULL DEFAULT ''"],
     ["password_hash", "TEXT"],
     ["password_salt", "TEXT"],
-    ["role", "TEXT NOT NULL DEFAULT 'user'"]
+    ["role", "TEXT NOT NULL DEFAULT 'user'"],
+    ["suspended", "INTEGER NOT NULL DEFAULT 0"],
+    ["suspension_message", "TEXT NOT NULL DEFAULT ''"]
   ];
   for (const [name, definition] of additions) {
     if (!columns.has(name)) {
@@ -329,7 +331,7 @@ async function currentUser(req, env) {
     SELECT u.id,u.username,u.email,u.role,u.balance
     FROM sessions s
     JOIN users u ON u.id=s.user_id
-    WHERE s.token_hash=? AND s.expires_at>?
+    WHERE s.token_hash=? AND s.expires_at>? AND COALESCE(u.suspended,0)=0
   `).bind(await hash(token), Date.now()).first() || null;
 }
 
@@ -2451,6 +2453,211 @@ async function route(req, env) {
       `).bind(key, String(value)).run();
 
       return json({ ok: true });
+    }
+
+
+    // ZIP frontend compatibility: additive endpoints only; preserve current Worker and D1.
+    if (p === "/api/support/threads" && method === "POST") {
+      if (!user) return json({error:"লগইন করুন"},401);
+      await env.DB.batch([
+        env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+        env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")
+      ]);
+      const b=await req.json(),username=String(b.username||"").trim(),category=String(b.category||"").trim();
+      const allowed=["লগইন সমস্যা","ডিপোজিট সমস্যা","উইথড্র সমস্যা","গেম সংক্রান্ত সমস্যা","ব্যালেন্স সমস্যা","অ্যাকাউন্ট সমস্যা","অন্যান্য"];
+      if(username!==String(user.username||""))return json({error:"আপনার অ্যাকাউন্টের সঠিক ইউজার নাম দিন"},403);
+      if(!allowed.includes(category))return json({error:"সমস্যার ধরন নির্বাচন করুন"},400);
+      const id="CS-"+uid();
+      await env.DB.prepare("INSERT INTO support_threads(id,user_id,username,category) VALUES(?,?,?,?)").bind(id,user.id,username,category).run();
+      return json({ok:true,thread:{id,username,category,status:"open"}});
+    }
+    if (p.startsWith("/api/support/threads/") && p.endsWith("/messages") && method === "POST") {
+      if(!user)return json({error:"লগইন করুন"},401);
+      const id=decodeURIComponent(p.split("/")[4]||""),b=await req.json(),body=String(b.body||"").trim();
+      const t=await env.DB.prepare("SELECT id,status FROM support_threads WHERE id=? AND user_id=?").bind(id,user.id).first();
+      if(!t)return json({error:"এই Chat ID পাওয়া যায়নি"},404);
+      if(t.status!=="open")return json({error:"এই কথোপকথনটি বন্ধ করা হয়েছে"},409);
+      if(!body||body.length>2000)return json({error:"মেসেজ ১–২০০০ অক্ষরের মধ্যে লিখুন"},400);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO support_messages(id,thread_id,sender_type,sender_id,body) VALUES(?,?,'user',?,?)").bind(uid(),id,user.id,body),
+        env.DB.prepare("UPDATE support_threads SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id)
+      ]);
+      return json({ok:true});
+    }
+    if (p.startsWith("/api/support/threads/") && method === "GET") {
+      if(!user)return json({error:"লগইন করুন"},401);
+      const id=decodeURIComponent(p.split("/")[4]||"");
+      const thread=await env.DB.prepare("SELECT id,username,category,status,created_at,updated_at FROM support_threads WHERE id=? AND user_id=?").bind(id,user.id).first();
+      if(!thread)return json({error:"এই Chat ID পাওয়া যায়নি"},404);
+      const rows=await env.DB.prepare("SELECT sender_type,body,created_at FROM support_messages WHERE thread_id=? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
+      await env.DB.prepare("UPDATE support_messages SET read_by_user=1 WHERE thread_id=? AND sender_type='admin'").bind(id).run();
+      return json({thread,messages:rows.results||[]});
+    }
+    if (p === "/api/admin/support/threads" && method === "GET") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const rows=await env.DB.prepare("SELECT t.id,t.username,t.category,t.status,t.created_at,t.updated_at,(SELECT body FROM support_messages m WHERE m.thread_id=t.id ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM support_messages m WHERE m.thread_id=t.id AND m.sender_type='user' AND m.read_by_admin=0) AS unread_admin FROM support_threads t ORDER BY t.updated_at DESC LIMIT 300").all();
+      return json({threads:rows.results||[]});
+    }
+    if (p.startsWith("/api/admin/support/threads/") && p.endsWith("/reply") && method === "POST") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const id=decodeURIComponent(p.split("/")[5]||""),b=await req.json(),body=String(b.body||"").trim();
+      const t=await env.DB.prepare("SELECT id,status FROM support_threads WHERE id=?").bind(id).first();
+      if(!t)return json({error:"Chat পাওয়া যায়নি"},404);
+      if(t.status!=="open")return json({error:"এই কথোপকথনটি বন্ধ"},409);
+      if(!body||body.length>2000)return json({error:"রিপ্লাই ১–২০০০ অক্ষরের মধ্যে লিখুন"},400);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO support_messages(id,thread_id,sender_type,sender_id,body) VALUES(?,?,'admin',?,?)").bind(uid(),id,user.id,body),
+        env.DB.prepare("UPDATE support_threads SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id)
+      ]);
+      return json({ok:true});
+    }
+    if (p.startsWith("/api/admin/support/threads/") && method === "GET") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const id=decodeURIComponent(p.split("/")[5]||"");
+      const thread=await env.DB.prepare("SELECT id,user_id,username,category,status,created_at,updated_at FROM support_threads WHERE id=?").bind(id).first();
+      if(!thread)return json({error:"Chat পাওয়া যায়নি"},404);
+      const rows=await env.DB.prepare("SELECT sender_type,body,created_at FROM support_messages WHERE thread_id=? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
+      await env.DB.prepare("UPDATE support_messages SET read_by_admin=1 WHERE thread_id=? AND sender_type='user'").bind(id).run();
+      return json({thread,messages:rows.results||[]});
+    }
+    if (p === "/api/withdraw-turnover" && method === "GET") {
+      if(!user)return json({error:"লগইন করুন"},401);
+      await ensureSchemaOnce("rebate",ensureRebateSchema,env);
+      await applyMaturedDepositTurnover(env,user.id);
+      const [d,b]=await Promise.all([
+        env.DB.prepare("SELECT required_total,completed_total FROM deposit_turnovers WHERE user_id=?").bind(user.id).first(),
+        env.DB.prepare("SELECT required_turnover,completed_turnover FROM signup_bonus_turnovers WHERE user_id=?").bind(user.id).first()
+      ]);
+      const remaining=Math.max(0,Number(d?.required_total||0)-Number(d?.completed_total||0))+Math.max(0,Number(b?.required_turnover||0)-Number(b?.completed_turnover||0));
+      return json({remaining,isComplete:remaining<=0.009,gameType:"General"});
+    }
+    if (p === "/api/referral/invited" && method === "GET") {
+      if(!user)return json({error:"লগইন করুন"},401);
+      await ensureSchemaOnce("referral",ensureReferralSchema,env);
+      const status=String(url.searchParams.get("status")||"all"),start=String(url.searchParams.get("start")||""),end=String(url.searchParams.get("end")||"");
+      const clauses=["r.referrer_user_id=?"],args=[user.id];
+      if(status==="qualified")clauses.push("r.reward_paid=1");else if(status==="unqualified")clauses.push("r.reward_paid=0");
+      if(/^\d{4}-\d{2}-\d{2}$/.test(start)){clauses.push("date(r.created_at)>=date(?)");args.push(start);}
+      if(/^\d{4}-\d{2}-\d{2}$/.test(end)){clauses.push("date(r.created_at)<=date(?)");args.push(end);}
+      const rows=await env.DB.prepare("SELECT u.username,r.reward_paid,r.created_at FROM referrals r JOIN users u ON u.id=r.referred_user_id WHERE "+clauses.join(" AND ")+" ORDER BY r.created_at DESC LIMIT 500").bind(...args).all();
+      const month=await env.DB.prepare("SELECT COUNT(*) AS n FROM referrals WHERE referrer_user_id=? AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')").bind(user.id).first();
+      return json({rows:rows.results||[],currentMonth:Number(month?.n||0)});
+    }
+    if (p === "/api/referral/records" && method === "GET") {
+      if(!user)return json({error:"লগইন করুন"},401);
+      const type=String(url.searchParams.get("type")||"invitation"),start=String(url.searchParams.get("start")||""),end=String(url.searchParams.get("end")||"");
+      const kinds=type==="achievement"?["referral_milestone_bonus"]:type==="invitation"?["referral_bonus"]:type==="deposit"?["deposit_rebate"]:type==="betting"?["rebate_bonus"]:[];
+      if(!kinds.length)return json({rows:[],total:0});
+      const where=["user_id=?","type IN ("+kinds.map(()=>"?").join(",")+")"],args=[user.id,...kinds];
+      if(/^\d{4}-\d{2}-\d{2}$/.test(start)){where.push("date(created_at)>=date(?)");args.push(start);}
+      if(/^\d{4}-\d{2}-\d{2}$/.test(end)){where.push("date(created_at)<=date(?)");args.push(end);}
+      const rows=await env.DB.prepare("SELECT amount,created_at FROM tk_transactions WHERE "+where.join(" AND ")+" ORDER BY created_at DESC LIMIT 500").bind(...args).all();
+      const total=await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM tk_transactions WHERE "+where.join(" AND ")).bind(...args).first();
+      return json({rows:(rows.results||[]).map(x=>({...x,username:user.username})),total:Number(total?.total||0)});
+    }
+    if (p === "/api/new-player-reward" && method === "GET") {
+      if(!user)return json({error:"লগইন করুন"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS new_player_reward_claims(user_id TEXT NOT NULL,card_key TEXT NOT NULL,claim_id TEXT NOT NULL UNIQUE,amount INTEGER NOT NULL,claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,card_key))").run();
+      const setting=await env.DB.prepare("SELECT value FROM settings WHERE key='new_player_reward_config'").first();
+      const defaults={days:7,cards:[{key:"welcome-2",amount:2,name:"নতুন সদস্যদের জন্য স্বাগত বোনাস",voucher:"WELCOME BONUS",voucherName:"Welcome Gift",description:"নতুন প্লেয়ার বোনাস",tone:"sky",enabled:true},{key:"vip-5",amount:5,name:"VIP সদস্যদের বিশেষ পুরস্কার",voucher:"REWARD VOUCHER",voucherName:"VIP Bonus",description:"VIP Privilege Bonus",tone:"rose",enabled:true},{key:"special-7",amount:7,name:"TK777-এর বিশেষ উপহার",voucher:"REWARD VOUCHER",voucherName:"Special Gift",description:"Special Gift Bonus",tone:"lime",enabled:true}]};
+      let config=defaults;try{if(setting?.value){const v=JSON.parse(setting.value);config={...defaults,...v,cards:defaults.cards.map(x=>({...x,...((v.cards||[]).find(y=>y.key===x.key)||{})}))};}}catch{}
+      const account=await env.DB.prepare("SELECT created_at FROM users WHERE id=?").bind(user.id).first(),created=Date.parse(String(account?.created_at||""));
+      const expiresAt=Number.isFinite(created)?Math.floor(created/1000)+Math.max(1,Math.min(30,Number(config.days)||7))*86400:0;
+      const claimed=await env.DB.prepare("SELECT card_key FROM new_player_reward_claims WHERE user_id=?").bind(user.id).all();
+      return json({claimed:(claimed.results||[]).map(x=>x.card_key),expiresAt,config});
+    }
+    if (p === "/api/new-player-reward/claim" && method === "POST") {
+      if(!user)return json({error:"লগইন করুন"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS new_player_reward_claims(user_id TEXT NOT NULL,card_key TEXT NOT NULL,claim_id TEXT NOT NULL UNIQUE,amount INTEGER NOT NULL,claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,card_key))").run();
+      const b=await req.json(),key=String(b.cardKey||"");
+      const setting=await env.DB.prepare("SELECT value FROM settings WHERE key='new_player_reward_config'").first();
+      let cfg={days:7,cards:[{key:"welcome-2",amount:2,enabled:true},{key:"vip-5",amount:5,enabled:true},{key:"special-7",amount:7,enabled:true}]};
+      try{if(setting?.value)cfg={...cfg,...JSON.parse(setting.value)};}catch{}
+      const card=(cfg.cards||[]).find(x=>x.key===key);
+      if(!card||card.enabled===false||!Number.isSafeInteger(Number(card.amount))||Number(card.amount)<0)return json({error:"এই বোনাসটি পাওয়া যাচ্ছে না"},404);
+      const account=await env.DB.prepare("SELECT created_at FROM users WHERE id=?").bind(user.id).first(),created=Date.parse(String(account?.created_at||"")),expires=Number.isFinite(created)?created+Math.max(1,Math.min(30,Number(cfg.days)||7))*86400000:0;
+      if(!expires||Date.now()>expires)return json({error:"বোনাসের মেয়াদ শেষ হয়েছে"},410);
+      const amount=Number(card.amount),claimId=uid();
+      const batch=await env.DB.batch([
+        env.DB.prepare("INSERT OR IGNORE INTO new_player_reward_claims(user_id,card_key,claim_id,amount) VALUES(?,?,?,?)").bind(user.id,key,claimId,amount),
+        env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(amount,user.id),
+        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,?, 'new_user_bonus', ?, balance, ? FROM users WHERE id=? AND changes()=1").bind(uid(),user.id,amount,"New player reward: "+key,user.id)
+      ]);
+      if(Number(batch?.[0]?.meta?.changes||0)!==1)return json({error:"এই বোনাস আগেই ক্লেইম করা হয়েছে"},409);
+      const balance=await env.DB.prepare("SELECT balance FROM users WHERE id=?").bind(user.id).first();
+      return json({ok:true,amount,balance:Number(balance?.balance||0)});
+    }
+    if (p === "/api/admin/user-suspension" && method === "POST") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const b=await req.json(),target=String(b.userId||""),suspended=b.suspended===true,message=String(b.message||"").trim().slice(0,500);
+      if(!target)return json({error:"ইউজার নির্বাচন করুন"},400);
+      const result=await env.DB.prepare("UPDATE users SET suspended=?,suspension_message=? WHERE id=?").bind(suspended?1:0,suspended?message:"",target).run();
+      if(!result.meta?.changes)return json({error:"ইউজার পাওয়া যায়নি"},404);
+      if(suspended)await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(target).run();
+      return json({ok:true,suspended,message:suspended?message:""});
+    }
+    if (p === "/api/admin/game-image" && method === "POST") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const b=await req.json(),id=String(b.id||""),image=String(b.image_url||"").trim();
+      if(!id||image.length>1000||(image&&!/^https:\/\//i.test(image)))return json({error:"সঠিক HTTPS Image URL দিন"},400);
+      const result=await env.DB.prepare("UPDATE games SET image_url=? WHERE id=?").bind(image,id).run();
+      if(!result.meta?.changes)return json({error:"গেম পাওয়া যায়নি"},404);
+      return json({ok:true});
+    }
+    if (p === "/api/admin/superace-control" && method === "POST") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const b=await req.json(),winRate=Number(b.winRate),images=b.images&&typeof b.images==="object"?b.images:{},paytable=b.paytable&&typeof b.paytable==="object"?b.paytable:{};
+      if(!Number.isFinite(winRate)||winRate<0||winRate>100)return json({error:"Win Rate ০ থেকে ১০০-এর মধ্যে দিন"},400);
+      const cleanImages={};for(const [k,v] of Object.entries(images)){const value=String(v||"").trim();if(value.length>1000||(value&&!/^https:\/\//i.test(value)))return json({error:"সঠিক HTTPS Image URL দিন"},400);cleanImages[k]=value;}
+      for(const symbol of ["ace","king","queen","jack","spade","heart","diamond","club"])for(const n of [3,4,5]){const v=Number(paytable[symbol]?.[n]);if(!Number.isFinite(v)||v<0||v>1000)return json({error:"Card multiplier সঠিক নয়"},400);}
+      await env.DB.prepare("INSERT INTO settings(key,value) VALUES('superace_control',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify({winRate,images:cleanImages,paytable})).run();
+      return json({ok:true});
+    }
+    if (p === "/api/admin/vip-settings" && method === "GET") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const row=await env.DB.prepare("SELECT value FROM settings WHERE key='vip_tiers'").first();
+      const defaults=[{level:1,name:"Silver",deposit:1000,turnover:5000},{level:2,name:"Gold",deposit:5000,turnover:20000},{level:3,name:"Platinum",deposit:15000,turnover:50000},{level:4,name:"Diamond",deposit:50000,turnover:150000}];
+      let tiers=defaults;try{if(row?.value)tiers=JSON.parse(row.value);}catch{}
+      return json({tiers});
+    }
+    if (p === "/api/admin/vip-settings" && method === "POST") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const b=await req.json(),tiers=Array.isArray(b.tiers)?b.tiers:[];
+      if(tiers.length!==4||tiers.some((x,i)=>Number(x.level)!==i+1||!Number.isSafeInteger(Number(x.deposit))||Number(x.deposit)<1||!Number.isSafeInteger(Number(x.turnover))||Number(x.turnover)<1))return json({error:"চারটি VIP লেভেলের সঠিক Deposit ও Turnover দিন"},400);
+      const clean=tiers.map((x,i)=>({level:i+1,name:["Silver","Gold","Platinum","Diamond"][i],deposit:Number(x.deposit),turnover:Number(x.turnover)}));
+      await env.DB.prepare("INSERT INTO settings(key,value) VALUES('vip_tiers',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(clean)).run();
+      return json({ok:true,tiers:clean});
+    }
+    if (p === "/api/admin/withdrawal-accounts" && method === "GET") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const q=String(url.searchParams.get("q")||"").replace(/\D/g,"").slice(0,20);
+      if(q.length<3)return json({error:"কমপক্ষে ৩টি সংখ্যা দিয়ে ইউজার সার্চ করুন"},400);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS bank_accounts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,slot INTEGER NOT NULL,method TEXT NOT NULL,number TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,slot))").run();
+      const rows=await env.DB.prepare("SELECT u.id AS user_id,u.username,u.email,u.username AS phone,b.id,b.method,b.number,b.created_at FROM users u LEFT JOIN bank_accounts b ON b.user_id=u.id WHERE u.username LIKE ? OR u.email LIKE ? ORDER BY u.created_at DESC,b.slot ASC LIMIT 200").bind("%"+q+"%","%"+q+"%").all();
+      const grouped=new Map();for(const row of rows.results||[]){if(!grouped.has(row.user_id))grouped.set(row.user_id,{id:row.user_id,username:row.username,phone:row.phone,accounts:[]});if(row.id)grouped.get(row.user_id).accounts.push({id:row.id,method:row.method,number:row.number,created_at:row.created_at});}
+      return json({users:Array.from(grouped.values())});
+    }
+    if (p === "/api/admin/withdrawal-accounts" && method === "POST") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const b=await req.json(),id=String(b.id||"").trim();if(!id)return json({error:"সঠিক Wallet ID প্রয়োজন"},400);
+      const result=await env.DB.prepare("DELETE FROM bank_accounts WHERE id=?").bind(id).run();
+      if(!result.meta?.changes)return json({error:"নাম্বারটি পাওয়া যায়নি"},404);
+      return json({ok:true});
+    }
+    if (p === "/api/admin/withdrawal-settings" && method === "POST") {
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      const b=await req.json(),demoIds=b.demoIds||{},limits=b.limits||{},placeholders=b.placeholders||{},popupText=String(b.popupText||"").trim();
+      if(!popupText||popupText.length>180)return json({error:"Popup text ১–১৮০ অক্ষরের মধ্যে দিন"},400);
+      const statements=[];
+      for(const kind of ["bkash","nagad","rocket"]){
+        const ids=demoIds[kind],limit=Number(limits[kind]),placeholder=String(placeholders[kind]||"").trim();
+        if(!Array.isArray(ids)||ids.length>10||ids.some(x=>!/^[A-Z0-9_-]{2,32}$/.test(String(x)))||new Set(ids).size!==ids.length||!Number.isSafeInteger(limit)||limit<1||limit>10000000||!placeholder||placeholder.length>80)return json({error:"Withdrawal settings সঠিক নয়"},400);
+        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("withdraw_demo_ids_"+kind,JSON.stringify(ids)));
+        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("minimum_withdraw_amount_"+kind,String(limit)));
+        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("withdraw_amount_placeholder_"+kind,placeholder));
+      }
+      statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES('withdraw_refresh_popup_text',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(popupText));
+      await env.DB.batch(statements);return json({ok:true});
     }
 
     return json({ error: "API route পাওয়া যায়নি" }, 404);
