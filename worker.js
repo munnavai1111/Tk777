@@ -915,9 +915,14 @@ async function route(req, env) {
     if (p === "/api/account/profile" && user && method === "GET") {
       for (const [c,d] of [["display_name","TEXT NOT NULL DEFAULT ''"],["gmail","TEXT NOT NULL DEFAULT ''"]]) await env.DB.prepare("ALTER TABLE users ADD COLUMN "+c+" "+d).run().catch(()=>{});
       const profile=await env.DB.prepare("SELECT username,display_name,gmail FROM users WHERE id=?").bind(user.id).first();
-      const totals=await env.DB.prepare("SELECT COALESCE(SUM(bet_amount),0) AS turnover FROM game_rounds WHERE user_id=?").bind(user.id).first();
-      const turnover=Number(totals?.turnover||0),gmail=String(profile?.gmail||"");
-      return json({profile:{phone:profile?.username||"",display_name:profile?.display_name||"",gmail_masked:gmail?"***"+gmail.slice(-3):"",turnover,vip_level:Math.floor(turnover/2000)}});
+      const totals=await env.DB.prepare("SELECT COALESCE(SUM(bet_amount),0) AS turnover FROM game_rounds WHERE user_id=? AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')").bind(user.id).first();
+      const deposit=await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS amount FROM tk_transactions WHERE user_id=? AND type='deposit' AND status='completed' AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')").bind(user.id).first();
+      const vipRow=await env.DB.prepare("SELECT value FROM settings WHERE key='vip_tiers'").first();
+      const defaults=[{level:1,deposit:1000,turnover:5000},{level:2,deposit:5000,turnover:20000},{level:3,deposit:15000,turnover:50000},{level:4,deposit:50000,turnover:150000}];
+      let tiers=defaults;try{if(vipRow?.value)tiers=JSON.parse(vipRow.value);}catch{}
+      const turnover=Number(totals?.turnover||0),depositAmount=Number(deposit?.amount||0),gmail=String(profile?.gmail||"");
+      const vip=tiers.filter(t=>depositAmount>=Number(t.deposit||0)&&turnover>=Number(t.turnover||0)).sort((a,b)=>Number(b.level)-Number(a.level))[0];
+      return json({profile:{phone:profile?.username||"",display_name:profile?.display_name||"",gmail_masked:gmail?"***"+gmail.slice(-3):"",turnover,vip_level:Number(vip?.level||0)}});
     }
     if (p === "/api/security/profile" && user && method === "GET") {
       for (const [c,d] of [["display_name","TEXT NOT NULL DEFAULT ''"],["whatsapp_number","TEXT NOT NULL DEFAULT ''"],["facebook_url","TEXT NOT NULL DEFAULT ''"],["gmail","TEXT NOT NULL DEFAULT ''"]]) await env.DB.prepare("ALTER TABLE users ADD COLUMN "+c+" "+d).run().catch(()=>{});
@@ -1213,7 +1218,7 @@ async function route(req, env) {
     if (p === "/api/superace-state" && method === "GET") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS superace_state (user_id TEXT PRIMARY KEY,free_spins INTEGER NOT NULL DEFAULT 0,bet_amount INTEGER NOT NULL DEFAULT 50,bet_multiplier INTEGER NOT NULL DEFAULT 1)").run();
       const state = await env.DB.prepare("SELECT free_spins,bet_amount,bet_multiplier FROM superace_state WHERE user_id=?").bind(user.id).first();
-      const controlRow=await env.DB.prepare("SELECT value FROM settings WHERE key='superace_control'").first();let control=null;try{if(controlRow?.value)control=JSON.parse(controlRow.value);}catch{} return json({freeSpins:Number(state?.free_spins||0),betAmount:Number(state?.bet_amount||50),betMultiplier:Number(state?.bet_multiplier||1),control});
+      const controlRow=await env.DB.prepare("SELECT value FROM settings WHERE key='superace_control'").first();let control=null;try{if(controlRow?.value)control=JSON.parse(controlRow.value);}catch{} return json({freeSpins:Number(state?.free_spins||0),betAmount:Number(state?.bet_amount||50),betMultiplier:Number(state?.bet_multiplier||1),control,cardImages:control?.images||{}});
     }
 
     /* SUPER ACE: 5x4 ways game with Golden Card -> persistent Golden Joker cascades */
