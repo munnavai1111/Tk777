@@ -599,6 +599,7 @@ async function route(req, env) {
     if (!u || typeof password !== "string" || password.length > 128) {
       return json({ error: "লগইন তথ্য সঠিক নয়" }, 401);
     }
+    if (Number(u.suspended || 0) === 1) return json({error:String(u.suspension_message || "আপনার অ্যাকাউন্ট সাময়িকভাবে বন্ধ রয়েছে")},403);
     const hasModernHash = typeof u.password_hash === "string" && !!u.password_hash && typeof u.password_salt === "string" && !!u.password_salt;
     const validPassword = hasModernHash
       ? await passHash(password, u.password_salt) === u.password_hash
@@ -2595,6 +2596,9 @@ async function route(req, env) {
       if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
       const b=await req.json(),target=String(b.userId||""),suspended=b.suspended===true,message=String(b.message||"").trim().slice(0,500);
       if(!target)return json({error:"ইউজার নির্বাচন করুন"},400);
+      const targetUser=await env.DB.prepare("SELECT role FROM users WHERE id=?").bind(target).first();
+      if(!targetUser)return json({error:"ইউজার পাওয়া যায়নি"},404);
+      if(targetUser.role==="admin")return json({error:"Admin অ্যাকাউন্ট Suspend করা যাবে না"},403);
       const result=await env.DB.prepare("UPDATE users SET suspended=?,suspension_message=? WHERE id=?").bind(suspended?1:0,suspended?message:"",target).run();
       if(!result.meta?.changes)return json({error:"ইউজার পাওয়া যায়নি"},404);
       if(suspended)await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(target).run();
