@@ -1213,7 +1213,7 @@ async function route(req, env) {
     if (p === "/api/superace-state" && method === "GET") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS superace_state (user_id TEXT PRIMARY KEY,free_spins INTEGER NOT NULL DEFAULT 0,bet_amount INTEGER NOT NULL DEFAULT 50,bet_multiplier INTEGER NOT NULL DEFAULT 1)").run();
       const state = await env.DB.prepare("SELECT free_spins,bet_amount,bet_multiplier FROM superace_state WHERE user_id=?").bind(user.id).first();
-      return json({freeSpins:Number(state?.free_spins||0),betAmount:Number(state?.bet_amount||50),betMultiplier:Number(state?.bet_multiplier||1)});
+      const controlRow=await env.DB.prepare("SELECT value FROM settings WHERE key='superace_control'").first();let control=null;try{if(controlRow?.value)control=JSON.parse(controlRow.value);}catch{} return json({freeSpins:Number(state?.free_spins||0),betAmount:Number(state?.bet_amount||50),betMultiplier:Number(state?.bet_multiplier||1),control});
     }
 
     /* SUPER ACE: 5x4 ways game with Golden Card -> persistent Golden Joker cascades */
@@ -1230,6 +1230,7 @@ async function route(req, env) {
       if (!Number.isSafeInteger(bet) || bet < 1 || ![1,2,3,5].includes(betMultiplier) || bet * betMultiplier > 1000000) return json({ error: "বেট ১ থেকে ১০,০০,০০০ ক্রেডিটের মধ্যে দিন" }, 400);
       const cards=[{id:"ace"},{id:"king"},{id:"queen"},{id:"jack"},{id:"spade"},{id:"heart"},{id:"diamond"},{id:"club"},{id:"scatter"}];
       // Super Ace standard paytable: payout multiplier by matching reels (3/4/5).
+      let superAceConfig=null;try{const cfg=await env.DB.prepare("SELECT value FROM settings WHERE key='superace_control'").first();if(cfg?.value)superAceConfig=JSON.parse(cfg.value);}catch{}
       const cardPaytable={
         ace:{3:0.50,4:1.50,5:2.50},
         king:{3:0.40,4:1.20,5:2.00},
@@ -1240,6 +1241,7 @@ async function route(req, env) {
         diamond:{3:0.05,4:0.15,5:0.25},
         club:{3:0.05,4:0.15,5:0.25}
       };
+      if(superAceConfig?.paytable){for(const symbol of Object.keys(cardPaytable)){for(const n of [3,4,5]){const value=Number(superAceConfig.paytable?.[symbol]?.[n]);if(Number.isFinite(value)&&value>=0&&value<=1000)cardPaytable[symbol][n]=value;}}}
       // Ordinary wild cards never drop. A winning yellow K creates a temporary wild.
       const weights=[.7,.8,.9,1,1.15,1.15,1.15,1.15,.10];
       const pickBaseCard=()=>{const total=weights.reduce((x,y)=>x+y,0);let v=rand()*total;for(let i=0;i<cards.length;i++){v-=weights[i];if(v<=0)return cards[i].id;}return "ace";};
@@ -1269,7 +1271,7 @@ async function route(req, env) {
       const stake=bet*betMultiplier,roundId=uid();
       // Target about 30% of paid/free rounds to start with a winning combination.
       // The remaining rounds are deliberately generated without a starting match.
-      const allowWin=rand()<0.30;
+      const configuredWinRate=Number(superAceConfig?.winRate);const allowWin=rand()<(Number.isFinite(configuredWinRate)?Math.max(0,Math.min(100,configuredWinRate))/100:0.30);
       const makeBoard=()=>Array.from({length:20},(_,ix)=>pickCard(ix%5));
       let grid=makeBoard();
       for(let attempt=0;attempt<500;attempt++){
@@ -1984,8 +1986,8 @@ async function route(req, env) {
       await env.DB.prepare("ALTER TABLE users ADD COLUMN wallet_number TEXT NOT NULL DEFAULT ''").run().catch(() => {});
       const q = String(url.searchParams.get("q") || "").trim().slice(0, 40);
       const rows = q
-        ? await env.DB.prepare("SELECT id,username,email,balance,role,created_at,wallet_number FROM users WHERE username LIKE ? OR email LIKE ? ORDER BY created_at DESC LIMIT 100").bind("%" + q + "%", "%" + q + "%").all()
-        : await env.DB.prepare("SELECT id,username,email,balance,role,created_at,wallet_number FROM users ORDER BY created_at DESC LIMIT 100").all();
+        ? await env.DB.prepare("SELECT id,username,email,balance,role,created_at,wallet_number,COALESCE(suspended,0) AS suspended,COALESCE(suspension_message,'') AS suspension_message FROM users WHERE username LIKE ? OR email LIKE ? ORDER BY created_at DESC LIMIT 100").bind("%" + q + "%", "%" + q + "%").all()
+        : await env.DB.prepare("SELECT id,username,email,balance,role,created_at,wallet_number,COALESCE(suspended,0) AS suspended,COALESCE(suspension_message,'') AS suspension_message FROM users ORDER BY created_at DESC LIMIT 100").all();
       return json({ users: rows.results || [] });
     }
 
@@ -2441,7 +2443,7 @@ async function route(req, env) {
         return json({ error: "Key প্রয়োজন" }, 400);
       }
 
-      const maxSettingLength = ["deposit_content", "withdraw_content"].includes(key) ? 16000 : 1000;
+      const maxSettingLength = ["deposit_content", "withdraw_content", "new_player_reward_config"].includes(key) ? 16000 : 1000;
       if (String(value).length > maxSettingLength) {
         return json({ error: "Setting text limit অতিক্রম করেছে" }, 400);
       }
@@ -2485,6 +2487,7 @@ async function route(req, env) {
       return json({ok:true});
     }
     if (p.startsWith("/api/support/threads/") && method === "GET") {
+      await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")]);
       if(!user)return json({error:"লগইন করুন"},401);
       const id=decodeURIComponent(p.split("/")[4]||"");
       const thread=await env.DB.prepare("SELECT id,username,category,status,created_at,updated_at FROM support_threads WHERE id=? AND user_id=?").bind(id,user.id).first();
@@ -2494,6 +2497,7 @@ async function route(req, env) {
       return json({thread,messages:rows.results||[]});
     }
     if (p === "/api/admin/support/threads" && method === "GET") {
+      await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")]);
       if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
       const rows=await env.DB.prepare("SELECT t.id,t.username,t.category,t.status,t.created_at,t.updated_at,(SELECT body FROM support_messages m WHERE m.thread_id=t.id ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM support_messages m WHERE m.thread_id=t.id AND m.sender_type='user' AND m.read_by_admin=0) AS unread_admin FROM support_threads t ORDER BY t.updated_at DESC LIMIT 300").all();
       return json({threads:rows.results||[]});
@@ -2512,6 +2516,7 @@ async function route(req, env) {
       return json({ok:true});
     }
     if (p.startsWith("/api/admin/support/threads/") && method === "GET") {
+      await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")]);
       if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
       const id=decodeURIComponent(p.split("/")[5]||"");
       const thread=await env.DB.prepare("SELECT id,user_id,username,category,status,created_at,updated_at FROM support_threads WHERE id=?").bind(id).first();
