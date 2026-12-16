@@ -2302,7 +2302,7 @@ async function route(req, env) {
       if (!pending) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
       const txId = uid();
       const results = await env.DB.batch([
-        env.DB.prepare("UPDATE demo_deposits SET status='accepted',received_amount=? WHERE id=? AND status='pending'").bind(receivedAmount,id),
+        env.DB.prepare("UPDATE demo_deposits SET status='accepted',received_amount=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM users WHERE id=(SELECT user_id FROM demo_deposits WHERE id=?))").bind(receivedAmount,id,id),
         env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(receivedAmount,pending.user_id),
         env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'deposit',?,balance,'Admin approved demo deposit request' FROM users WHERE id=? AND changes()=1").bind(txId,receivedAmount,pending.user_id)
       ]);
