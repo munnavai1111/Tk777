@@ -750,7 +750,9 @@ async function route(req, env) {
       const claimedSet=new Set((claimed.results||[]).map(x=>Number(x.milestone)));
       const qualified=Number(stats?.qualified||0);
       const milestones=Array.from({length:12},(_,i)=>({milestone:i+1,amount:108+i*200,claimed:claimedSet.has(i+1),available:qualified>=i+1}));
-      return json({code,total:Number(stats?.total||0),qualified,earned:Number(rewards?.total||0),turnover:Number(progress?.turnover||0),threshold:values.referral_threshold||2000,bonus:values.referral_bonus||108,milestones});
+      const earnings=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours') THEN amount ELSE 0 END),0) AS today,COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours','-1 day') THEN amount ELSE 0 END),0) AS yesterday FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus')").bind(user.id).first();
+       const leaderboard=await env.DB.prepare("SELECT CASE WHEN length(u.username)>4 THEN substr(u.username,1,2)||'***'||substr(u.username,-2) ELSE substr(u.username,1,1)||'***' END AS username,COUNT(r.referred_user_id) AS qualified,COALESCE(t.earned,0) AS earned FROM referrals r JOIN users u ON u.id=r.referrer_user_id LEFT JOIN (SELECT user_id,SUM(amount) AS earned FROM tk_transactions WHERE type IN ('referral_bonus','referral_milestone_bonus') GROUP BY user_id) t ON t.user_id=u.id WHERE r.reward_paid=1 GROUP BY r.referrer_user_id,u.username,t.earned ORDER BY qualified DESC,earned DESC LIMIT 10").all();
+       return json({code,total:Number(stats?.total||0),qualified,earned:Number(rewards?.total||0),turnover:Number(progress?.turnover||0),threshold:values.referral_threshold||2000,bonus:values.referral_bonus||108,milestones,todayEarned:Number(earnings?.today||0),yesterdayEarned:Number(earnings?.yesterday||0),leaderboard:leaderboard.results||[]});
     }
     if (p === "/api/referral/claim" && method === "POST") {
       if (!user) return json({ error: "লগইন করুন" }, 401);
