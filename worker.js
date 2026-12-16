@@ -792,7 +792,8 @@ async function route(req, env) {
 
     if (p === "/api/demo-deposits" && method === "GET" && user) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-      const rows = await env.DB.prepare("SELECT id,method,amount,demo_reference,status,created_at FROM demo_deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all();
+      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN received_amount REAL NOT NULL DEFAULT 0").run(); } catch (e) {}
+      const rows = await env.DB.prepare("SELECT id,method,amount,received_amount,demo_reference,status,created_at FROM demo_deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all();
       return json({ requests: rows.results || [] });
     }
 
@@ -2277,7 +2278,8 @@ async function route(req, env) {
     if (p === "/api/admin/demo-deposits" && method === "GET") {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-      const rows = await env.DB.prepare("SELECT d.id,d.method,d.amount,d.demo_reference,d.status,d.created_at,u.username,u.email FROM demo_deposits d JOIN users u ON u.id=d.user_id ORDER BY d.created_at DESC LIMIT 200").all();
+      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN received_amount REAL NOT NULL DEFAULT 0").run(); } catch (e) {}
+      const rows = await env.DB.prepare("SELECT d.id,d.method,d.amount,d.received_amount,d.demo_reference,d.status,d.created_at,u.username,u.email,u.balance FROM demo_deposits d JOIN users u ON u.id=d.user_id ORDER BY d.created_at DESC LIMIT 200").all();
       return json({ requests: rows.results || [] });
     }
 
@@ -2285,10 +2287,29 @@ async function route(req, env) {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       const body = await req.json();
       const status = String(body.status || "");
-      if (!["accepted", "cancelled"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
-      const result = await env.DB.prepare("UPDATE demo_deposits SET status=? WHERE id=? AND status='pending'").bind(status, String(body.id || "")).run();
-      if (!result.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
-      return json({ ok: true, status });
+      const id = String(body.id || "");
+      const receivedAmount = Number(body.received_amount);
+      if (!id || !["accepted", "cancelled"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
+      if (status === "accepted" && (!Number.isFinite(receivedAmount) || receivedAmount < 0 || receivedAmount > 1000000000)) return json({ error: "সঠিক Received Amount দিন" }, 400);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN received_amount REAL NOT NULL DEFAULT 0").run(); } catch (e) {}
+      if (status === "cancelled") {
+        const result = await env.DB.prepare("UPDATE demo_deposits SET status='cancelled' WHERE id=? AND status='pending'").bind(id).run();
+        if (!result.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
+        return json({ ok: true, status });
+      }
+      const pending = await env.DB.prepare("SELECT user_id FROM demo_deposits WHERE id=? AND status='pending'").bind(id).first();
+      if (!pending) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
+      const txId = uid();
+      const results = await env.DB.batch([
+        env.DB.prepare("UPDATE demo_deposits SET status='accepted',received_amount=? WHERE id=? AND status='pending'").bind(receivedAmount,id),
+        env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(receivedAmount,pending.user_id),
+        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'deposit',?,balance,'Admin approved demo deposit request' FROM users WHERE id=? AND changes()=1").bind(txId,receivedAmount,pending.user_id)
+      ]);
+      if (!results[0]?.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
+      if (!results[1]?.meta?.changes || !results[2]?.meta?.changes) return json({ error: "ব্যালেন্স যোগ করা যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
+      await createInternalMessage(env,pending.user_id,"ডিপোজিট সফল হয়েছে",receivedAmount+" ভার্চুয়াল টাকা আপনার ব্যালেন্সে যোগ হয়েছে।","deposit","deposit-approved-"+id);
+      return json({ ok: true, status, credited: true });
     }
 
     if (p.startsWith("/api/admin/demo-deposits/") && method === "DELETE") {
@@ -2346,20 +2367,26 @@ async function route(req, env) {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       const body = await req.json();
       const status = String(body.status || "");
-      if (!["approved", "rejected"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
+      const id = String(body.id || "");
+      if (!id || !["approved", "rejected"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS coin_requests (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,amount INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT)").run();
-      const cr = await env.DB.prepare("SELECT * FROM coin_requests WHERE id=? AND status='pending'").bind(String(body.id || "")).first();
-      if (!cr) return json({ error: "Request পাওয়া যায়নি অথবা আগেই Review হয়েছে" }, 404);
-      if(status==="approved"){
-        const txId=uid();
-        await env.DB.batch([
-          env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=?").bind(cr.amount,cr.user_id),
-          env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'coin_bonus',?,balance,'Admin approved coin request' FROM users WHERE id=?").bind(txId,cr.amount,cr.user_id)
-        ]);
-        await createInternalMessage(env,cr.user_id,"অ্যাডমিন বোনাস দিয়েছেন",Number(cr.amount)+" টাকা বোনাস যোগ হয়েছে। কারণ: অ্যাডমিন আপনার Coin Request অনুমোদন করেছেন।","bonus","transaction-"+txId);
+      const request = await env.DB.prepare("SELECT user_id,amount FROM coin_requests WHERE id=? AND status='pending'").bind(id).first();
+      if (!request) return json({ error: "Request পাওয়া যায়নি অথবা আগেই Review হয়েছে" }, 404);
+      if (status === "rejected") {
+        const result = await env.DB.prepare("UPDATE coin_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending'").bind(user.id,id).run();
+        if (!result.meta?.changes) return json({ error: "Request ইতিমধ্যে Review হয়েছে" }, 409);
+        return json({ ok: true, status });
       }
-      await env.DB.prepare("UPDATE coin_requests SET status=?,reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending'").bind(status,user.id,cr.id).run();
-      return json({ok:true});
+      const txId = uid();
+      const results = await env.DB.batch([
+        env.DB.prepare("UPDATE coin_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM users WHERE id=?)").bind(user.id,id,request.user_id),
+        env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(request.amount,request.user_id),
+        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'coin_bonus',?,balance,'Admin approved coin request' FROM users WHERE id=? AND changes()=1").bind(txId,request.amount,request.user_id)
+      ]);
+      if (!results[0]?.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই Review হয়েছে" }, 409);
+      if (!results[1]?.meta?.changes || !results[2]?.meta?.changes) return json({ error: "ব্যালেন্স যোগ করা যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
+      await createInternalMessage(env,request.user_id,"অ্যাডমিন বোনাস দিয়েছেন",Number(request.amount)+" টাকা বোনাস যোগ হয়েছে। কারণ: অ্যাডমিন আপনার Coin Request অনুমোদন করেছেন।","bonus","transaction-"+txId);
+      return json({ ok: true, status, credited: true });
     }
 
     /* ADMIN SETTINGS */
