@@ -6,7 +6,9 @@ let promotionBanners = [];
 let supportSettings = {telegram_username:'',telegram_image_url:''};
 const DEFAULT_DEPOSIT_CONTENT = {"fields":{"pageTitle":"Deposit","numberLabel":"NUMBER · COPY ONLY","copyButton":"Copy","numberNotice":"সেন্ড মানি করুন এই নাম্বারে।","paymentTitle":"পেমেন্ট পদ্ধতি","amountLabel":"পরিমাণ","amountPlaceholder":"Amount লিখুন","referenceLabel":"Transaction ID (BDT)","referencePlaceholder":"Transaction ID লিখুন","referenceHint":"ID লিখুন।","submitButton":"Submit Request","historyTitle":"আমার Requests","loadingText":"লোড হচ্ছে…","backButton":"Member Center","chooseMethodError":"আগে একটি পেমেন্ট পদ্ধতি সিলেক্ট করুন।","amountError":"সঠিক Amount লিখুন।","referenceError":"একটি Transaction ID লিখুন।","successMessage":"Request জমা হয়েছে। ২ মিনিটের মধ্যে ব্যালেন্স যোগ হবে ।","emptyHistory":"এখনো কোনো Request নেই","historyDemoSuffix":"(BDT)","statusPending":"Pending","statusAccepted":"Accepted","statusCancelled":"Cancelled","currencyPrefix":"৳"},"categories":[]};
 let depositContent = DEFAULT_DEPOSIT_CONTENT;
-const DEFAULT_WITHDRAW_CONTENT = {"fields":{"pageTitle":" Withdrawal","safetyNote":"শুধু নগদমূল্যহীন Virtual Coin-এর Demo Request। বিকাশ/নগদ/রকেট।","methodTitle":"পদ্ধতি নির্বাচন করুন","methodBkash":"bKash","methodNagad":"Nagad","methodRocket":"Rocket","demoBadge":"BDT","demoIdsHint":"বিকাশ বা নগদ নির্বাচন করলে পরিচিতি দেখাবে।","demoIdsLabel":"শুধু পরিচিতি:","noDemoIds":" সমস্যা হলে টেলিগ্রামে যোগাযোগ করুন।","amountLabel":" পরিমাণ","amountPlaceholder":"কত টাকা উইথড্র করতে চান","balanceLabel":"বর্তমান ব্যালেন্স:","coinSuffix":"Coin","submitButton":"Submit Demo Withdrawal","historyTitle":"আমার Withdrawal Requests","loadingText":"লোড হচ্ছে…","emptyHistory":"এখনো কোনো Request নেই","recordTitle":"Withdrawal Record","emptyRecord":"কোনো Withdrawal Record নেই","backButton":"Member Center","chooseMethodError":"বিকাশ, নগদ অথবা রকেট নির্বাচন করুন।","amountError":"সঠিক কয়েনের পরিমাণ লিখুন।","balanceError":"আপনার ব্যালেন্সে পর্যাপ্ত ব্যালেন্স নেই।","successMessage":"Request জমা হয়েছে। নির্ধারিত Virtual Coin সঙ্গে সঙ্গে ব্যালেন্স থেকে কেটে Pending থাকবে; Admin বাতিল করলে কয়েন ফেরত আসবে। কোনো টাকা পাঠানো হবে না।","statusPending":"Pending","statusApproved":"Approved","statusRejected":"Rejected","historyCoinSuffix":"Virtual Coin"}};
+const DEFAULT_DEPOSIT_PAGE_SETTINGS = {"pageTitle":"Deposit","methodTitle":"Deposit Method","channelTitle":"Payment Channel","amountTitle":"Deposit Amounts","amountPlaceholder":"100 - 50,000","depositInfo":"Deposit Info: 24/24","nextLabel":"Next","minAmount":100,"maxAmount":50000,"amounts":[100,300,500,1000,2000,3000,5000,10000,15000,20000,30000,50000],"methods":[{"id":"Nagad Send Money","title":"NAGAD SEND MONEY","short":"NAGAD","kind":"nagad","logoUrl":"","guideUrl":"","channels":["M SEND MONEY - নগদ পেমেন্ট চ্যানেল","A9 SEND MONEY- নগদ পেমেন্ট চ্যানেল","TF SEND MONEY- নগদ পেমেন্ট চ্যানেল"]},{"id":"Nagad VIP Cash Out","title":"NAGAD VIP CASH OUT","short":"NAGAD","kind":"nagad","logoUrl":"","guideUrl":"","channels":["G CASH OUT - নগদ পেমেন্ট চ্যানেল","SR CASH OUT - নগদ পেমেন্ট চ্যানেল"]},{"id":"bKash VIP Cash Out","title":"BKASH VIP CASH OUT","short":"BKASH","kind":"bkash","logoUrl":"","guideUrl":"","channels":["G CASH OUT - বিকাশ পেমেন্ট চ্যানেল"]},{"id":"bKash Send Money","title":"BKASH SEND MONEY","short":"BKASH","kind":"bkash","logoUrl":"","guideUrl":"","channels":["M SEND MONEY - বিকাশ পেমেন্ট চ্যানেল","A9 SEND MONEY- নগদ পেমেন্ট চ্যানেল","TF SEND MONEY- নগদ পেমেন্ট চ্যানেল"]},{"id":"Rocket Send Money","title":"ROCKET SEND MONEY","short":"ROCKET","kind":"rocket","logoUrl":"","guideUrl":"","channels":["SEND MONEY - রকেট পেমেন্ট চ্যানেল"]},{"id":"Rocket VIP Cash Out","title":"ROCKET VIP CASH OUT","short":"ROCKET","kind":"rocket","logoUrl":"","guideUrl":"","channels":["CASH OUT - রকেট পেমেন্ট চ্যানেল"]},{"id":"USDT-TRC20","title":"USDT-TRC20","short":"USDT","kind":"usdt","logoUrl":"","guideUrl":"","channels":["USDT TRC20 - CHANNEL 01"]}],"numbers":{"bkash":[],"nagad":[],"rocket":[]}};
+let depositPageSettings = JSON.parse(JSON.stringify(DEFAULT_DEPOSIT_PAGE_SETTINGS));
+const DEFAULT_WITHDRAW_CONTENT = {"fields":{"pageTitle":" Withdrawal","safetyNote":"শুধু নগদমূল্যহীন Virtual Coin-এর Demo Request। বিকাশ/নগদ/রকেট।","methodTitle":"পদ্ধতি নির্বাচন করুন","methodBkash":"bKash","methodNagad":"Nagad","methodRocket":"Rocket","demoBadge":"BDT","demoIdsHint":"বিকাশ বা নগদ নির্বাচন করলে পরিচিতি দেখাবে।","demoIdsLabel":"শুধু পরিচিতি:","noDemoIds":" সমস্যা হলে টেলিগ্রামে যোগাযোগ করুন।","amountLabel":" পরিমাণ","amountPlaceholder":"কত টাকা উইথড্র করতে চান","balanceLabel":"বর্তমান ব্যালেন্স:","coinSuffix":"Coin","submitButton":"Submit Demo Withdrawal","historyTitle":"আমার Withdrawal Requests","loadingText":"লোড হচ্ছে…","emptyHistory":"এখনো কোনো Request নেই","recordTitle":"Withdrawal Record","emptyRecord":"কোনো Withdrawal Record নেই","backButton":"Member Center","chooseMethodError":"বিকাশ, নগদ অথবা রকেট নির্বাচন করুন।","amountError":"সঠিক কয়েনের পরিমাণ লিখুন।","balanceError":"আপনার ব্যালেন্সে পর্যাপ্ত ব্যালেন্স নেই।","successMessage":"উইথড্র রিকুয়েষ্ট জমা দেয়া হয়েছে, সার্ভার গতি ঠিক থাকলে ২-৩ মিনিটের মধ্যেই পাবেন।","statusPending":"Pending","statusApproved":"Approved","statusRejected":"Rejected","historyCoinSuffix":"Virtual Coin","refreshPopupText":"Transfer To Main Wallet"}};
 let withdrawContent = DEFAULT_WITHDRAW_CONTENT;
 function withdrawText(key){return String((withdrawContent.fields||{})[key] ?? (DEFAULT_WITHDRAW_CONTENT.fields||{})[key] ?? '');}
 function depositText(key){return String((depositContent.fields||{})[key] ?? (DEFAULT_DEPOSIT_CONTENT.fields||{})[key] ?? '');}
@@ -38,50 +40,12 @@ let crashSlots = [
   { roundId:null,busy:false,status:'ready',auto:false,autoBet:false,autoTarget:2,lastAutoSessionId:null }
 ];
 
-window.TK777_WELCOME_AUDIO='data:audio/mpeg;base64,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';
 const $ = s => document.querySelector(s);
-
-let tk777WelcomeAudio=null;
-let tk777WelcomeStarted=false;
-let tk777WelcomePending=false;
-function startTk777WelcomeAudio(){
-  if(tk777WelcomeStarted || tk777WelcomePending)return;
-  if(!tk777WelcomeAudio){
-    tk777WelcomeAudio=new Audio();
-    tk777WelcomeAudio.src=window.TK777_WELCOME_AUDIO;
-    tk777WelcomeAudio.preload='auto';
-    tk777WelcomeAudio.volume=0.9;
-    tk777WelcomeAudio.load();
-  }
-  tk777WelcomePending=true;
-  const attempt=tk777WelcomeAudio.play();
-  if(attempt && typeof attempt.then==='function'){
-    attempt.then(()=>{
-      tk777WelcomeStarted=true;
-      tk777WelcomePending=false;
-    }).catch(()=>{
-      tk777WelcomePending=false;
-      // Browser autoplay may be blocked; retry on the next user interaction.
-    });
-  } else {
-    tk777WelcomeStarted=true;
-    tk777WelcomePending=false;
-  }
-}
-// Begin buffering and attempt playback as soon as this script runs.
-startTk777WelcomeAudio();
-// Keep retrying after autoplay rejection; a successful user gesture can unlock playback.
-document.addEventListener('pointerdown',startTk777WelcomeAudio,{capture:true});
-document.addEventListener('keydown',startTk777WelcomeAudio,{capture:true});
 
 window.addEventListener('message', event => {
   if (event.origin !== location.origin) return;
   const frame = document.getElementById('superAceFrame');
   if (!frame || event.source !== frame.contentWindow) return;
-  if (event.data?.type === 'tk777-welcome-audio') {
-    startTk777WelcomeAudio();
-    return;
-  }
   if (event.data?.type !== 'tk777-balance-update') return;
   const balance = Number(event.data.balance);
   if (!Number.isFinite(balance) || balance < 0) return;
@@ -201,6 +165,10 @@ async function refreshBalance(button) {
     if (top) top.textContent = amount;
     if (member) member.textContent = amount;
     if (game) game.textContent = amount;
+    const withdrawMain=document.getElementById('withdrawMainWalletValue');
+    const withdrawAvailable=document.getElementById('withdrawAvailableAmountValue');
+    if(withdrawMain)withdrawMain.textContent=Number(me.balance||0).toLocaleString('en-US');
+    if(withdrawAvailable)withdrawAvailable.textContent=Number(me.balance||0).toLocaleString('en-US');
     toast('ব্যালেন্স আপডেট হয়েছে');
   } catch (e) {
     toast(e.message || 'ব্যালেন্স রিফ্রেশ করা যায়নি');
@@ -208,6 +176,9 @@ async function refreshBalance(button) {
     if (button) button.classList.remove('is-refreshing');
   }
 }
+
+function showWithdrawRefreshPopup(){const modal=document.getElementById('withdrawRefreshPopup');if(modal)modal.hidden=false;}
+async function confirmWithdrawRefresh(){const modal=document.getElementById('withdrawRefreshPopup');if(modal)modal.hidden=true;await refreshBalance(document.getElementById('withdrawRefreshBalanceButton'));}
 
 function memberCenter() {
   shell(`
@@ -218,7 +189,7 @@ function memberCenter() {
             ${avatarImage(selectedAvatar(),'member-large-avatar').replace('<img ','<img id="memberProfileAvatar" ')}
           </button>
           <div class="member-identity">
-            <span class="member-level" id="memberVipBadge">VIP LEVEL —</span>
+            <button type="button" class="member-level" id="memberVipBadge" onclick="page('vip')">VIP LEVEL —</button>
             <h2 id="memberProfileName">${esc(me.username || 'Member')}</h2>
             <p id="memberProfilePhone">ইউজার নাম: ${esc(me.username || '')}</p>
             <p id="memberProfileGmail">Gmail: ***</p>
@@ -284,28 +255,29 @@ async function profitLossPage() {
   } catch(e) { toast(e.message); }
 }
 
-function shell(content) {
+function shell(content, options = {}) {
+  const fullScreen = !!options.fullScreen;
   $('#app').innerHTML = `
-    <div class="shell">
-      <header class="top">
-        <div class="brand">TK777<small>PLAY • ENJOY</small></div>
+    <div class="shell${fullScreen ? ' tk-shell-fullscreen' : ''}">
+      ${fullScreen ? '' : `<header class="top">
+        <div class="brand"><span class="brand-word">TK777</span></div>
         <div class="top-actions">
-          ${me ? '<div class="balance-chip"><span id="topBalanceValue">'+money(me.balance)+'</span><button class="balance-refresh" type="button" onclick="refreshBalance(this)" aria-label="Refresh balance">↻</button></div>' : ''}
-          ${me ? '<span class="top-vip-badge" id="topVipBadge" hidden>VIP LEVEL —</span><button class="top-profile-button" aria-label="Choose profile picture" onclick="toggleAvatarPicker()">'+avatarImage(selectedAvatar(),'top-profile-avatar').replace('<img ','<img id="topProfileAvatar" ')+'</button>' : '<button onclick="showAuth()">Login</button>'}
+          ${me ? '<div class="balance-chip"><span id="topBalanceValue">'+money(me.balance)+'</span><button class="balance-refresh" type="button" onclick="refreshBalance(this)" aria-label="Refresh balance">↻</button></div>' : '<div class="guest-auth-actions"><button class="guest-login-button" onclick="showAuth()">Login</button><button class="guest-register-button" onclick="showAuth();authMode(\'register\')">Register</button></div>'}
+          ${me ? '<button class="top-profile-button" aria-label="Choose profile picture" onclick="toggleAvatarPicker()">'+avatarImage(selectedAvatar(),'top-profile-avatar').replace('<img ','<img id="topProfileAvatar" ')+'</button>' : ''}
         </div>
         ${me ? '<div class="avatar-picker" id="avatarPicker" hidden><b>Choose Profile</b><div class="avatar-choices">'+TK777_AVATARS.map((_,i)=>'<button class="avatar-choice '+(i===selectedAvatar()?'selected':'')+'" onclick="chooseAvatar('+i+')">'+avatarImage(i,'')+'</button>').join('')+'</div></div>' : ''}
-      </header>
+      </header>`}
 
       ${content}
 
-      <nav class="bottom">
+      ${fullScreen ? '' : `<nav class="bottom">
         <button onclick="home()"><b>⌂</b>Home</button>
         <button onclick="page('promotion')"><b>🎁</b>Promotion</button>
         <button onclick="page('invite')"><b>♧</b>Invite</button>
         <button onclick="page('reward')"><b>★</b>Reward</button>
         <button onclick="page('member')"><b>♙</b>Member</button>
-      </nav>
-      ${!isPlayingGame ? `<button class="telegram-support-float" type="button" onclick="openTelegramSupport()" aria-label="Telegram Support">${supportSettings.telegram_image_url ? `<img src="${esc(supportSettings.telegram_image_url)}" alt="Support">` : '<span>➤</span>'}</button>` : ''}
+      </nav>`}
+      ${!fullScreen && !isPlayingGame ? `<button class="telegram-support-float" type="button" onclick="openTelegramSupport()" aria-label="Telegram Support">${supportSettings.telegram_image_url ? `<img src="${esc(supportSettings.telegram_image_url)}" alt="Support">` : '<span>➤</span>'}</button>` : ''}
     </div>`;
 }
 
@@ -315,49 +287,37 @@ function openTelegramSupport() {
   window.open('https://t.me/' + username,'_blank','noopener');
 }
 
-function toast(t) {
+function toast(t, type = '') {
   let e = document.createElement('div');
-  e.className = 'toast';
+  e.className = 'toast' + (type ? ' toast-' + type : '');
   e.textContent = t;
   $('#app').prepend(e);
   setTimeout(() => e.remove(), 3000);
 }
 
-async function init() {
-  // Load independent API resources together instead of waiting for each one in sequence.
-  const [meData, categoriesData, gamesData, homeBannerData, promotionBannerData, supportData, slotDisplayData] = await Promise.all([
-    token ? api('/me').catch(() => null) : Promise.resolve(null),
-    api('/categories').catch(() => null),
-    api('/games').catch(() => null),
-    api('/home-banners').catch(() => null),
-    api('/promotion-banners').catch(() => null),
-    api('/support-settings').catch(() => null),
-    api('/slot-display-images').catch(() => null)
-  ]);
+function updateBootProgress(percent) {
+  const value = Math.max(0, Math.min(100, Math.round(percent)));
+  const bar = document.getElementById('tk777BootProgress');
+  const label = document.getElementById('tk777BootPercent');
+  if (bar) bar.style.width = value + '%';
+  if (label) label.textContent = value + '%';
+}
 
-  if (token) {
-    if (meData?.user) me = meData.user;
-    else {
-      token = '';
-      localStorage.removeItem('tk777_token');
-    }
-  }
+let tk777BackgroundSettingsPromise = Promise.resolve();
 
-  categories = categoriesData?.categories || [];
-  games = gamesData?.games || [];
-  homeBanners = homeBannerData?.banners || [];
-  promotionBanners = promotionBannerData?.banners || [];
-
-  if (supportData) supportSettings = supportData;
+function applySupportSettings(data) {
+  if (data) supportSettings = data;
   demoPaymentImages = supportSettings.demo_payment_images || {bkash:'',nagad:'',rocket:''};
   withdrawButtonImages = supportSettings.withdraw_button_images || {bkash:'',nagad:'',rocket:''};
   demoMethodNumbers = supportSettings.demo_numbers || demoMethodNumbers;
   withdrawDemoIds = supportSettings.withdraw_demo_ids || withdrawDemoIds;
   depositContent = supportSettings.deposit_content || DEFAULT_DEPOSIT_CONTENT;
+  depositPageSettings = supportSettings.deposit_page_settings || JSON.parse(JSON.stringify(DEFAULT_DEPOSIT_PAGE_SETTINGS));
   withdrawContent = supportSettings.withdraw_content || DEFAULT_WITHDRAW_CONTENT;
+}
 
-  slotDisplayImages = {...(slotDisplayData?.images || {})};
-  // Use the original PG Soft title logos unless the admin has supplied a custom URL.
+function applySlotDisplaySettings(data) {
+  slotDisplayImages = {...(data?.images || {})};
   const originalPgLogos = {
     'slot-display-fortune-rabbit': 'https://res.cloudinary.com/dqwcjnzgz/image/upload/f_auto/spacecas/games/pg-soft/fortune-rabbit-logo.png',
     'slot-display-fortune-ox': 'https://res.cloudinary.com/dqwcjnzgz/image/upload/f_auto/spacecas/games/pg-soft/fortune-ox-logo.png',
@@ -371,13 +331,84 @@ async function init() {
   Object.entries(originalPgLogos).forEach(([id, url]) => {
     if (!slotDisplayImages[id] || slotDisplayImages[id] === previousPgArtwork[id]) slotDisplayImages[id] = url;
   });
-  slotDisplayHidden = Array.isArray(slotDisplayData?.hiddenIds) ? slotDisplayData.hiddenIds : [];
-  const slotNameOverrides = slotDisplayData?.nameOverrides || {};
+  slotDisplayHidden = Array.isArray(data?.hiddenIds) ? data.hiddenIds : [];
+  const slotNameOverrides = data?.nameOverrides || {};
   displaySlotGames.forEach(g => { if (typeof slotNameOverrides[g.id] === 'string' && slotNameOverrides[g.id].trim()) g.name = slotNameOverrides[g.id].trim(); });
-
-  home();
 }
 
+async function init() {
+  updateBootProgress(1);
+
+  // Keep counting upward continuously until all essential startup data is ready.
+  let bootProgress = 1;
+  let bootProgressTimer;
+  let resolveBootProgress;
+  const bootProgressComplete = new Promise(resolve => { resolveBootProgress = resolve; });
+  const advanceBootProgress = () => {
+    if (bootProgress >= 100) return;
+    bootProgress = Math.min(100, bootProgress + 1);
+    updateBootProgress(bootProgress);
+    if (bootProgress < 100) bootProgressTimer = window.setTimeout(advanceBootProgress, bootProgress < 80 ? 60 : 200);
+    else resolveBootProgress();
+  };
+  bootProgressTimer = window.setTimeout(advanceBootProgress, 60);
+
+  // Load the first home banner together with the essential home data.
+  const [meData, categoriesData, gamesData, homeBannerData] = await Promise.all([
+    token ? api('/me').catch(() => null) : Promise.resolve(null),
+    api('/categories').catch(() => null),
+    api('/games').catch(() => null),
+    api('/home-banners').catch(() => null)
+  ]);
+
+  if (token) {
+    if (meData?.user) me = meData.user;
+    else {
+      token = '';
+      localStorage.removeItem('tk777_token');
+    }
+  }
+
+  categories = categoriesData?.categories || [];
+  games = gamesData?.games || [];
+  homeBanners = homeBannerData?.banners || [];
+
+  // Give the first visible banner a chance to finish loading before showing home.
+  const firstBannerUrl = homeBanners[0];
+  if (firstBannerUrl) {
+    await Promise.race([
+      new Promise(resolve => {
+        const image = new Image();
+        image.onload = resolve;
+        image.onerror = resolve;
+        image.src = firstBannerUrl;
+        if (image.complete) resolve();
+      }),
+      new Promise(resolve => window.setTimeout(resolve, 1200))
+    ]);
+  }
+
+  await bootProgressComplete;
+  window.clearTimeout(bootProgressTimer);
+  updateBootProgress(100);
+  window.setTimeout(() => {
+    const inviteCode = new URLSearchParams(window.location.search).get('ref');
+    if (inviteCode && !me) { showAuth(); authMode('register'); }
+    else home();
+
+
+    // Load remaining secondary content after the home page is visible.
+    Promise.all([
+      api('/promotion-banners').catch(() => null),
+      api('/support-settings').catch(() => null),
+      api('/slot-display-images').catch(() => null)
+    ]).then(([promotionBannerData, supportData, slotDisplayData]) => {
+      promotionBanners = promotionBannerData?.banners || [];
+      applySupportSettings(supportData);
+      applySlotDisplaySettings(slotDisplayData);
+    });
+  }, 80);
+}
 
 function renderHomeBanners() {
   if (!homeBanners.length) return '<div class="hero"><div class="hero-copy"><span class="hero-tag">WELCOME TO</span><h2>TK777</h2><p>PLAY • EXPLORE • ENJOY</p><small>Free-play arcade experience</small></div><div class="hero-mark">777</div></div>';
@@ -445,6 +476,38 @@ function openHomeWithdraw() {
   }, 1000);
 }
 
+function showSignupBonusPopup(amount=109,message='নতুন প্লেয়ার বোনাস {amount} টাকা পেয়েছেন। গেম খেলুন ও জয়ী হন।') {
+  const old = document.getElementById('tk777SignupBonusPopup');
+  if (old) old.remove();
+  if (!document.getElementById('tk777SignupBonusPopupStyle')) {
+    const style = document.createElement('style');
+    style.id = 'tk777SignupBonusPopupStyle';
+    style.textContent = `
+      @keyframes tk777BonusFade{from{opacity:0}to{opacity:1}}
+      @keyframes tk777BonusEnter{0%{opacity:0;transform:translateY(22px) scale(.82)}65%{opacity:1;transform:translateY(-3px) scale(1.025)}100%{opacity:1;transform:translateY(0) scale(1)}}
+      @keyframes tk777BonusShine{0%{transform:translateX(-150%) rotate(18deg)}100%{transform:translateX(150%) rotate(18deg)}}
+      #tk777SignupBonusPopup{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(5,8,18,.78);backdrop-filter:blur(5px);animation:tk777BonusFade .25s ease}
+      #tk777SignupBonusPopup .bonus-card{position:relative;overflow:hidden;box-sizing:border-box;width:min(100%,370px);padding:28px 22px 24px;border:2px solid #d7ad55;border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#4b347c 0%,#17132d 48%,#090d1c 100%);box-shadow:0 0 0 4px rgba(215,173,85,.13),0 18px 55px rgba(0,0,0,.55),inset 0 0 28px rgba(255,208,105,.12);color:#fff;text-align:center;animation:tk777BonusEnter .55s cubic-bezier(.2,.85,.25,1)}
+      #tk777SignupBonusPopup .bonus-card:before{content:"";position:absolute;top:-50%;left:-30%;width:35%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);animation:tk777BonusShine 2.4s ease-in-out .2s}
+      #tk777SignupBonusPopup .bonus-close{position:absolute;right:2px;top:2px;width:30px;height:30px;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(0,0,0,.25);color:#fff;font-size:22px;line-height:1;z-index:2}
+      #tk777SignupBonusPopup .bonus-crown{font-size:36px;line-height:1.2;filter:drop-shadow(0 3px 8px rgba(255,196,74,.55))}
+      #tk777SignupBonusPopup .bonus-label{margin:8px 0 4px;color:#f5d78d;font-size:13px;font-weight:800;letter-spacing:2px}
+      #tk777SignupBonusPopup .bonus-amount{margin:7px 0 10px;color:#ffe49a;font-size:42px;font-weight:900;line-height:1.15;text-shadow:0 2px 0 #8a5a1c,0 0 20px rgba(255,205,91,.35)}
+      #tk777SignupBonusPopup .bonus-message{position:relative;margin:0 auto 20px;max-width:280px;color:#fff;font-size:17px;font-weight:700;line-height:1.65}
+      #tk777SignupBonusPopup .bonus-ok{position:relative;min-width:150px;padding:12px 28px;border:1px solid #fff0b9;border-radius:999px;background:linear-gradient(180deg,#ffe9a7,#d9a33e);color:#39240b;font-size:15px;font-weight:900;box-shadow:0 5px 16px rgba(0,0,0,.28)}
+    `;
+    document.head.appendChild(style);
+  }
+  const popup = document.createElement('div');
+  popup.id = 'tk777SignupBonusPopup';
+  popup.innerHTML = '<section class="bonus-card" role="dialog" aria-modal="true" aria-label="নতুন প্লেয়ার বোনাস"><button type="button" class="bonus-close" aria-label="বন্ধ করুন">×</button><div class="bonus-crown">👑</div><div class="bonus-label">VIP NEW PLAYER REWARD</div><div class="bonus-amount">৳ '+Number(amount).toLocaleString('en-US')+'</div><p class="bonus-message">'+esc(String(message).replace(/\{amount\}/g,String(amount)))+'</p><button type="button" class="bonus-ok">ধন্যবাদ</button></section>';
+  const close = () => popup.remove();
+  popup.querySelector('.bonus-close').addEventListener('click', close);
+  popup.querySelector('.bonus-ok').addEventListener('click', close);
+  popup.querySelector('.bonus-card').addEventListener('click', event => event.stopPropagation());
+  document.body.appendChild(popup);
+}
+
 function home() {
   isPlayingGame = false;
   stopCrashMonitor();
@@ -482,9 +545,9 @@ function home() {
     <div class="section">
       <div class="section-head">
         <span>🔥 HOT GAMES</span>
-        <small>${games.filter(g => !isLiveGame(g)).length + displaySlotGames.length} GAMES</small>
+        <small>${homeGamesWithSlots().length} GAMES</small>
       </div>
-      <div class="games">${homeGamesWithSlots().map(g => g.id.startsWith('slot-display-') ? displaySlotCard(g) : gameCard(g)).join('')}</div>
+      <div class="games">${homeGamesWithSlots().map(g => g.__tkSlotProviderName ? gameCard(g, true, g.__tkSlotProviderName) : g.id.startsWith('slot-display-') ? displaySlotCard(g) : gameCard(g)).join('')}</div>
     </div>
 
     <div class="section">
@@ -515,12 +578,303 @@ const TK777_GAME_COVER_ART = {
   aviator: 'https://d204vpor8h38p3.cloudfront.net/Game_Image/287x200/Online-Casino-Instant-Game-CRAZY-Aviator.webp?v=1795234292',
   superace: 'https://slotcatalog.com/userfiles/image/games/Jili-Games/24610/Super-Ace-hot_cold.webp'
 };
-function gameCard(g) {
+function openSlotGameOptions(gameId, providerName = '') {
+  const game = games.find(item => item.id === gameId);
+  if (!game) return toast('গেমটি পাওয়া যায়নি');
+  closeSlotGameOptions();
+  const overlay = document.createElement('div');
+  overlay.id = 'slotGameOptionsOverlay';
+  overlay.dataset.previousOverflow = document.body.style.overflow;
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;font-family:Arial,sans-serif;';
+  const sheet = document.createElement('div');
+  sheet.style.cssText = 'position:relative;box-sizing:border-box;width:100%;max-width:560px;max-height:72vh;min-height:0;background:#fff;color:#222;border-radius:22px 22px 0 0;padding:0 16px calc(18px + env(safe-area-inset-bottom));';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '×';
+  close.setAttribute('aria-label','বন্ধ করুন');
+  close.style.cssText = 'position:absolute;right:18px;top:-38px;width:34px;height:34px;border:0;border-radius:50%;background:#fff;color:#222;font-size:27px;line-height:32px;box-shadow:0 2px 8px #0003;';
+  close.onclick = closeSlotGameOptions;
+  const info = document.createElement('div');
+  info.style.cssText = 'display:flex;align-items:center;gap:12px;min-height:118px;padding-top:0;';
+  const cover = document.createElement('img');
+  cover.src = String(game.image_url || '');
+  cover.alt = String(game.name || 'Game');
+  cover.style.cssText = 'width:min(32vw,228px);height:min(32vw,228px);max-width:228px;max-height:228px;min-width:104px;min-height:104px;object-fit:cover;border-radius:16px;flex:0 0 auto;margin-top:-34px;background:#eee;';
+  cover.onerror = () => { cover.style.visibility = 'hidden'; };
+  const labels = document.createElement('div');
+  labels.style.cssText = 'min-width:0;display:flex;flex-direction:column;gap:8px;padding-top:4px;font-size:15px;font-weight:700;overflow-wrap:anywhere;';
+  const provider = document.createElement('span');
+  provider.textContent = String(providerName || (String(game.game_type || '').toLowerCase() === 'jili-demo' ? 'Jili' : 'Slot'));
+  const title = document.createElement('span');
+  title.textContent = String(game.name || '');
+  labels.append(provider,title);
+  info.append(cover,labels);
+  const buttons = document.createElement('div');
+  buttons.style.cssText = 'display:flex;flex-direction:column;gap:10px;margin-top:12px;';
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.textContent = 'Play Now';
+  play.style.cssText = 'width:100%;height:42px;border:0;border-radius:12px;background:#168fe5;color:#fff;font-size:18px;font-weight:700;';
+  play.onclick = () => { closeSlotGameOptions(); jiliPlayNow(game.id); };
+  const trial = document.createElement('button');
+  trial.type = 'button';
+  trial.textContent = 'Free Trial';
+  trial.style.cssText = 'width:100%;height:42px;display:flex;align-items:center;justify-content:center;padding:0;line-height:1;border:2px solid #168fe5;border-radius:12px;background:#fff;color:#168fe5;font-size:16px;font-weight:700;';
+  trial.onclick = () => startSlotFreeTrial(game.id);
+  buttons.append(play,trial);
+  sheet.append(info,buttons);
+  overlay.append(sheet,close);
+  overlay.addEventListener('click', event => { if (event.target === overlay) closeSlotGameOptions(); });
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', closeSlotGameOptionsOnEscape);
+}
+function startSlotFreeTrial(gameId) {
+  const game = games.find(item => item.id === gameId);
+  if (!game) return toast('গেমটি পাওয়া যায়নি');
+  const type = String(game.game_type || '').toLowerCase();
+  closeSlotGameOptions();
+  if (type === 'jili-demo') return startJiliFreeTrial(gameId);
+  if (type === 'provider-demo') return openProviderDemo(gameId);
+  const name = String(game.name || '');
+  if (type === 'aviator' || type === 'superace' || type === 'minigame' || /aviator|super\s*ace/i.test(name)) return openGame(gameId);
+  if (type === 'html' && game.html_content) return openGame(gameId);
+  return toast('এই গেমের Free Trial লিংক এখনো যোগ করা হয়নি');
+}
+function closeSlotGameOptionsOnEscape(event) {
+  if (event.key === 'Escape') closeSlotGameOptions();
+}
+function closeSlotGameOptions() {
+  const overlay = document.getElementById('slotGameOptionsOverlay');
+  if (!overlay) return;
+  document.body.style.overflow = overlay.dataset.previousOverflow || '';
+  overlay.remove();
+  document.removeEventListener('keydown', closeSlotGameOptionsOnEscape);
+}
+
+function openJiliDemo(gameId) {
+  const game = games.find(item => item.id === gameId && item.game_type === 'jili-demo');
+  if (!game) return toast('ডেমো গেমটি পাওয়া যায়নি');
+  let target;
+  try { target = new URL(String(game.html_content || '')); } catch { return toast('ডেমো লিংক সঠিক নয়'); }
+  if (target.protocol !== 'https:' || target.hostname !== 'jiligames.com') return toast('শুধু JILI-এর অফিসিয়াল ডেমো লিংক অনুমোদিত');
+  const pathParts = target.pathname.split('/').filter(Boolean);
+  const gameNumber = pathParts[0] === 'PlusIntro' ? pathParts[1] : pathParts[0] === 'plusplayer' && pathParts[1] === 'PlusTrial' ? pathParts[2] : '';
+  if (!/^\d+$/.test(gameNumber)) return toast('এই JILI ডেমোটি এমবেড করার উপযোগী লিংক নয়');
+
+  closeJiliDemo();
+  const overlay = document.createElement('div');
+  overlay.id = 'jiliDemoOverlay';
+  overlay.dataset.previousOverflow = document.body.style.overflow;
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;font-family:Arial,sans-serif;';
+  const sheet = document.createElement('div');
+  sheet.style.cssText = 'position:relative;box-sizing:border-box;width:100%;max-width:560px;max-height:82vh;min-height:420px;background:#fff;color:#222;border-radius:26px 26px 0 0;padding:0 22px calc(28px + env(safe-area-inset-bottom));';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '×';
+  close.setAttribute('aria-label','বন্ধ করুন');
+  close.style.cssText = 'position:absolute;right:24px;top:-48px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#222;font-size:32px;line-height:38px;box-shadow:0 2px 8px #0003;';
+  close.onclick = closeJiliDemo;
+
+  const info = document.createElement('div');
+  info.style.cssText = 'display:flex;align-items:center;gap:14px;min-height:205px;padding-top:0;';
+  const cover = document.createElement('img');
+  cover.src = String(game.image_url || '');
+  cover.alt = String(game.name || 'JILI game');
+  cover.style.cssText = 'width:min(36vw,228px);height:min(36vw,228px);max-width:228px;max-height:228px;min-width:132px;min-height:132px;object-fit:cover;border-radius:22px;flex:0 0 auto;margin-top:-48px;background:#eee;';
+  cover.onerror = () => { cover.style.visibility = 'hidden'; };
+  const labels = document.createElement('div');
+  labels.style.cssText = 'min-width:0;display:flex;flex-direction:column;gap:12px;padding-top:8px;font-size:17px;font-weight:700;overflow-wrap:anywhere;';
+  const provider = document.createElement('span');
+  provider.textContent = 'Jili';
+  const title = document.createElement('span');
+  title.textContent = String(game.name || '');
+  labels.append(provider,title);
+  info.append(cover,labels);
+
+  const buttons = document.createElement('div');
+  buttons.style.cssText = 'display:flex;flex-direction:column;gap:14px;margin-top:22px;';
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.textContent = 'Play Now';
+  play.style.cssText = 'width:100%;height:74px;border:0;border-radius:20px;background:#168fe5;color:#fff;font-size:24px;font-weight:700;';
+  play.onclick = () => jiliPlayNow(game.id);
+  const trial = document.createElement('button');
+  trial.type = 'button';
+  trial.textContent = 'Free Trial';
+  trial.style.cssText = 'width:100%;height:74px;border:2px solid #168fe5;border-radius:20px;background:#fff;color:#168fe5;font-size:24px;font-weight:700;';
+  trial.onclick = () => startJiliFreeTrial(game.id);
+  buttons.append(play,trial);
+  sheet.append(info,buttons);
+  overlay.append(sheet,close);
+  overlay.addEventListener('click', event => { if (event.target === overlay) closeJiliDemo(); });
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', closeJiliDemoOnEscape);
+}
+
+function startJiliFreeTrial(gameId) {
+  const game = games.find(item => item.id === gameId && item.game_type === 'jili-demo');
+  if (!game) return toast('ডেমো গেমটি পাওয়া যায়নি');
+  let target;
+  try { target = new URL(String(game.html_content || '')); } catch { return toast('ডেমো লিংক সঠিক নয়'); }
+  const pathParts = target.pathname.split('/').filter(Boolean);
+  const gameNumber = pathParts[0] === 'PlusIntro' ? pathParts[1] : pathParts[0] === 'plusplayer' && pathParts[1] === 'PlusTrial' ? pathParts[2] : '';
+  if (target.protocol !== 'https:' || target.hostname !== 'jiligames.com' || !/^\d+$/.test(gameNumber)) return toast('JILI ডেমো লিংক সঠিক নয়');
+  const trialUrl = 'https://jiligames.com/plusplayer/PlusTrial/' + gameNumber + '/en-US';
+
+  if (!document.querySelector('link[data-jili-preconnect]')) {
+    const dns = document.createElement('link');
+    dns.rel = 'dns-prefetch';
+    dns.href = '//jiligames.com';
+    dns.dataset.jiliPreconnect = 'dns';
+    document.head.appendChild(dns);
+    const preconnect = document.createElement('link');
+    preconnect.rel = 'preconnect';
+    preconnect.href = 'https://jiligames.com';
+    preconnect.crossOrigin = 'anonymous';
+    preconnect.dataset.jiliPreconnect = 'true';
+    document.head.appendChild(preconnect);
+  }
+
+  closeJiliDemo();
+  const overlay = document.createElement('div');
+  overlay.id = 'jiliDemoOverlay';
+  overlay.dataset.previousOverflow = document.body.style.overflow;
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;flex-direction:column;';
+  const bar = document.createElement('div');
+  bar.style.cssText = 'height:48px;min-height:48px;background:#101010;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#fff;font:600 14px Arial,sans-serif;';
+  bar.innerHTML = '<span>JILI DEMO</span>';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '✕';
+  close.setAttribute('aria-label','Close demo');
+  close.style.cssText = 'border:0;border-radius:8px;background:#292929;color:#fff;font-size:22px;width:38px;height:36px;';
+  close.onclick = closeJiliDemo;
+  bar.appendChild(close);
+  const frame = document.createElement('iframe');
+  frame.loading = 'eager';
+  frame.fetchPriority = 'high';
+  frame.src = trialUrl;
+  frame.title = String(game.name || 'JILI Demo');
+  frame.allow = 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write';
+  frame.allowFullscreen = true;
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.style.cssText = 'display:block;flex:1;width:100%;height:calc(100% - 48px);border:0;background:#000;';
+  overlay.append(bar,frame);
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', closeJiliDemoOnEscape);
+}
+
+async function jiliPlayNow(gameId) {
+  if (!token) {
+    closeJiliDemo();
+    showAuth();
+    toast('Play Now ব্যবহার করতে Login করুন');
+    return;
+  }
+  let hasSuccessfulDeposit = false;
+  try {
+    const data = await api('/me');
+    if (data?.user) {
+      me = data.user;
+      hasSuccessfulDeposit = !!data.user.has_successful_deposit;
+    }
+  } catch (_) {
+    return toast('তথ্য যাচাই করা যায়নি। আবার চেষ্টা করুন।');
+  }
+  closeJiliDemo();
+  const existing = document.getElementById('gameDepositPopup');
+  if (existing) existing.remove();
+  if (gameDepositPopupTimer) clearTimeout(gameDepositPopupTimer);
+  const popup = document.createElement('div');
+  popup.id = 'gameDepositPopup';
+  popup.className = 'game-deposit-overlay';
+  popup.innerHTML = hasSuccessfulDeposit ? `
+    <div class="game-deposit-modal" role="dialog" aria-modal="true" aria-labelledby="gameDepositTitle">
+      <button class="game-deposit-close" type="button" aria-label="বন্ধ করুন" onclick="closeGameDepositPopup()">×</button>
+      <div class="game-deposit-icon">৳</div>
+      <h3 id="gameDepositTitle">সর্বনিম্ন ডিপোজিট ২০০ টাকা</h3>
+      <p>এই গেম খেলতে সর্ব নিম্ন ২০০ টাকা ডিপোজিট করতে হবে।</p>
+      <button class="game-deposit-button" type="button" onclick="closeGameDepositPopup();page('deposit')">ডিপোজিট</button>
+    </div>` : `
+    <div class="game-deposit-modal" role="dialog" aria-modal="true" aria-labelledby="gameDepositTitle">
+      <button class="game-deposit-close" type="button" aria-label="বন্ধ করুন" onclick="closeGameDepositPopup()">×</button>
+      <div class="game-deposit-icon">＋</div>
+      <h3 id="gameDepositTitle">আগে ডিপোজিট করুন</h3>
+      <p>এই গেমটি খেলতে আগে ডিপোজিট করে অনুমোদন নিতে হবে।</p>
+      <button class="game-deposit-button" type="button" onclick="closeGameDepositPopup();page('deposit')">ডিপোজিট</button>
+    </div>`;
+  document.body.appendChild(popup);
+}
+
+function openProviderDemo(gameId) {
+  const game = games.find(item => item.id === gameId && item.game_type === 'provider-demo');
+  if (!game) return toast('ডেমো গেমটি পাওয়া যায়নি');
+  let target;
+  try { target = new URL(String(game.html_content || '')); } catch { return toast('ডেমো লিংক সঠিক নয়'); }
+  if (target.protocol !== 'https:' || target.hostname !== 'demojoy.com' || !target.pathname.startsWith('/en/games/')) {
+    return toast('শুধু যাচাইকৃত ডেমো পেজ অনুমোদিত');
+  }
+  closeProviderDemo();
+  const overlay = document.createElement('div');
+  overlay.id = 'providerDemoOverlay';
+  overlay.dataset.previousOverflow = document.body.style.overflow;
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;flex-direction:column;';
+  const bar = document.createElement('div');
+  bar.style.cssText = 'height:48px;min-height:48px;background:#101010;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#fff;font:600 14px Arial,sans-serif;';
+  const label = document.createElement('span');
+  label.textContent = String(game.name || 'DEMO GAME');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '✕';
+  close.setAttribute('aria-label','Close demo');
+  close.style.cssText = 'border:0;border-radius:8px;background:#292929;color:#fff;font-size:22px;width:38px;height:36px;';
+  close.onclick = closeProviderDemo;
+  bar.append(label,close);
+  const frame = document.createElement('iframe');
+  frame.loading = 'eager';
+  frame.src = target.href;
+  frame.title = String(game.name || 'Provider Demo');
+  frame.allow = 'autoplay; fullscreen; gamepad';
+  frame.allowFullscreen = true;
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.style.cssText = 'display:block;flex:1;width:100%;height:calc(100% - 48px);border:0;background:#000;';
+  overlay.append(bar,frame);
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', closeProviderDemoOnEscape);
+}
+function closeProviderDemoOnEscape(event) {
+  if (event.key === 'Escape') closeProviderDemo();
+}
+function closeProviderDemo() {
+  const overlay = document.getElementById('providerDemoOverlay');
+  if (!overlay) return;
+  document.body.style.overflow = overlay.dataset.previousOverflow || '';
+  overlay.remove();
+  document.removeEventListener('keydown', closeProviderDemoOnEscape);
+}
+
+function closeJiliDemoOnEscape(event) {
+  if (event.key === 'Escape') closeJiliDemo();
+}
+
+function closeJiliDemo() {
+  const overlay = document.getElementById('jiliDemoOverlay');
+  if (!overlay) return;
+  document.body.style.overflow = overlay.dataset.previousOverflow || '';
+  overlay.remove();
+  document.removeEventListener('keydown', closeJiliDemoOnEscape);
+}
+
+function gameCard(g, slotOptions = false, slotProviderName = '') {
   const type = String(g.game_type || '').toLowerCase();
   const name = String(g.name || '').toLowerCase();
   const id = String(g.id || '').toLowerCase();
-  const playableException = type === 'aviator' || /aviator/i.test(name) || type === 'superace' || /super\s*ace/i.test(name);
-  const cardClick = playableException ? `openGame('${esc(g.id)}')` : 'showGameDepositPopup()';
+  const playableException = type === 'aviator' || /aviator/i.test(name) || type === 'minigame';
+  const cardClick = slotOptions ? `openSlotGameOptions('${esc(g.id)}','${esc(slotProviderName)}')` : type === 'jili-demo' ? `openJiliDemo('${esc(g.id)}')` : type === 'provider-demo' ? `openProviderDemo('${esc(g.id)}')` : playableException ? `openGame('${esc(g.id)}')` : 'showGameDepositPopup()';
   const liveArt = {
     'european-roulette': ['🎡', 'EUROPEAN ROULETTE', 'live-roulette'],
     'baccarat': ['🃏', 'BACCARAT', 'live-cards'],
@@ -575,7 +929,7 @@ function gameCard(g) {
         ? `<img ${live ? 'class="live-game-logo"' : ''} src="${esc(cover)}" data-fallback="${esc(liveCoverArt[id] || '')}" alt="${esc(g.name)}" loading="lazy" onerror="if(this.dataset.fallback && this.src!==this.dataset.fallback){this.src=this.dataset.fallback}else{this.style.display='none'}">`
         : placeholder}
       <strong>${esc(g.name)}</strong>
-      <small>${live ? 'LIVE CASINO' : type === 'aviator' ? 'CRASH GAME' : type === 'superace' ? 'CARD GAME' : 'ARCADE GAME'}</small>
+      <small>${type === 'jili-demo' ? 'OFFICIAL JILI DEMO' : live ? 'LIVE CASINO' : type === 'aviator' ? 'CRASH GAME' : type === 'superace' ? 'CARD GAME' : 'ARCADE GAME'}</small>
     </button>`;
 }
 
@@ -643,8 +997,7 @@ const TK777_SLOT_LOGOS = {
   'slot-display-magic-ace': 'https://assets.socino.com/game/magic-ace-66e93a311c73e24c12d4150e/magic-ace-thumb-en.webp',
   'slot-display-dragon-gems': 'https://img.rationalcdn.com/starsweb/prod/43384_0.png',
   'slot-display-golden-bank': 'https://wbgame.jlfafafa3.com/All-In-One/production/img/jiliPlusPlayer/games/CzjCNYAOnopzNiDJgdfg7I6ZqWoO2bwqxGRMV8t5.png',
-  'slot-display-party-night': 'https://www.jiligames.games/wp-content/uploads/2022/07/Party-Night.png',
-  'slot-display-lucky-goldbricks': 'https://wbgame.jlfafafa3.com/All-In-One/production/img/jiliPlusPlayer/games/wb6WqSCuNMSdhjDBksI5jFNlUPDuJiOsT5nO0UCB.png',
+  'slot-display-party-night': 'https://www.jiligames.games/wp-content/uploads/2022/07/Party-Night.png',  'slot-display-lucky-goldbricks': 'https://wbgame.jlfafafa3.com/All-In-One/production/img/jiliPlusPlayer/games/wb6WqSCuNMSdhjDBksI5jFNlUPDuJiOsT5nO0UCB.png',
   'slot-display-ways-of-the-qilin': 'https://surebet247.com/static/img/icons/PG%20Soft/ways-of-the-qilin.png'
 };
 
@@ -664,17 +1017,82 @@ function isLiveGame(g) {
   return type === 'live' || type === 'evolution-demo' || id.startsWith('evo-') || id.startsWith('live-');
 }
 
+function slotProviderGameList(provider) {
+  const providerDemoPrefix = ({'pg-soft':'pg-','pragmatic':'pp-','yellow-bat':'yb-','habanero':'hb-','jdb':'jdb-','hacksaw':'hsw-','funky':'fg-'})[provider.id] || '';
+  return provider.id === 'jili'
+    ? games.filter(g => String(g.game_type || '').toLowerCase() === 'jili-demo')
+    : games.filter(g => (providerDemoPrefix && String(g.game_type || '').toLowerCase() === 'provider-demo' && String(g.id || '').startsWith(providerDemoPrefix)) || g.category_id === 'slot-' + provider.id || String(g.provider_id || g.provider || g.game_provider || '').toLowerCase() === provider.id);
+}
+
 function homeGamesWithSlots() {
-  const list = games.filter(g => !isLiveGame(g));
-  const at = list.findIndex(g => /super\s*ace/i.test(String(g.name || '')));
-  list.splice(at < 0 ? list.length : at + 1, 0, ...displaySlotGames.filter(g => !slotDisplayHidden.includes(g.id)));
+  const providerLists = SLOT_GAME_PROVIDERS.map(provider => ({provider, games: slotProviderGameList(provider)}));
+  const providerGameIds = new Set(providerLists.flatMap(item => item.games.map(g => g.id)));
+  const homeProviderCopies = providerLists.flatMap(({provider, games: providerGames}) =>
+    providerGames.slice(0, Math.ceil(providerGames.length / 2)).map(g => ({...g, __tkSlotProviderName: provider.name}))
+  );
+  const list = games.filter(g => !providerGameIds.has(g.id) && g.game_type !== 'jili-demo' && (!isLiveGame(g) || String(g.game_type || '').toLowerCase() === 'minigame'));
+  const superAceIndex = list.findIndex(g => /super\s*ace/i.test(String(g.name || '')));
+  const insertAt = superAceIndex < 0 ? list.length : superAceIndex + 1;
+  list.splice(insertAt, 0, ...homeProviderCopies, ...displaySlotGames.filter(g => !slotDisplayHidden.includes(g.id)));
   return list;
 }
+
+const SLOT_GAME_PROVIDERS = [
+  {id:'jili',name:'JILI',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/JILI/footer_default_JILI.webp?v=20261124101028'},
+  {id:'pg-soft',name:'PG SOFT',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/PGSS/footer_default_PGSS.webp?v=20261124101028'},
+  {id:'yellow-bat',name:'YELLOW BAT',logo:'https://www.yellowbat.com/icons/brand/logo-header.webp'},
+  {id:'amigo',name:'AMIGO',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/AMIGO/footer_default_AMIGO.webp?v=20261124101028'},
+  {id:'jdb',name:'JDB',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/JDB/footer_default_JDB.webp?v=20261124101028'},
+  {id:'pragmatic',name:'PRAGMATIC PLAY',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/PPDSO/footer_default_PPDSO.webp?v=20261124101028'},
+  {id:'dstplay',name:'DSTPLAY',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/DSTPLAY/footer_default_DSTPLAY.webp?v=20261124101028'},
+  {id:'habanero',name:'HABANERO',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/HBRDS/footer_default_HBRDS.webp?v=20261124101028'},
+  {id:'hacksaw',name:'HACKSAW',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/HACKSAW/footer_default_HACKSAW.webp?v=20261124101028'},
+  {id:'smartsoft',name:'SMARTSOFT',logo:'https://img.capalangresource.com/images/public/cpwl/footer/SLOT/SMARTS/footer_default_SMARTS.webp?v=20261124101028'},
+  {id:'funky',name:'FUNKY GAMES',logo:'https://resourceshub.cc/images/public/cpwl/companyProvider/JILI77_NPR/SLOT/provider_FKY.webp?v=20260610030034'},
+  {id:'mascot',name:'MASCOT GAMING',logo:'https://resourceshub.cc/images/public/cpwl/companyProvider/JILI77_NPR/SLOT/provider_MASCOT.webp?v=20260610030034'}
+];
+function slotProviderPage(providerId = 'jili') {
+  const previousProviderScroll = document.querySelector('.slot-provider-strip')?.scrollLeft || 0;
+  const provider = SLOT_GAME_PROVIDERS.find(p => p.id === providerId) || SLOT_GAME_PROVIDERS[0];
+  isPlayingGame = false;
+  stopCrashMonitor();
+  const list = slotProviderGameList(provider);
+  shell(`
+    <div class="page slot-provider-page">
+      <div class="section-head slot-provider-heading">
+        <button type="button" onclick="home()" aria-label="Back">‹</button>
+        <span>SLOT GAMES</span>
+        <small>${list.length} GAMES</small>
+      </div>
+      <div class="slot-provider-strip" aria-label="Game providers">
+        ${SLOT_GAME_PROVIDERS.map(p => `
+          <button type="button" class="slot-provider-item ${p.id === provider.id ? 'active' : ''}" onclick="slotProviderPage('${p.id}')" aria-pressed="${p.id === provider.id ? 'true' : 'false'}">
+            <span class="slot-provider-logo">${p.logo ? `<img src="${p.logo}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false"><b hidden>${esc(p.name)}</b>` : `<b class="slot-provider-wordmark">${esc(p.name)}</b>`}</span>
+            <small>${esc(p.name)}</small>
+          </button>
+        `).join('')}
+      </div>
+      <div class="section-head slot-provider-games-heading">
+        <span>${esc(provider.name)}</span>
+        <small>${list.length} GAMES</small>
+      </div>
+      <div class="games">
+        ${list.map(g => gameCard(g, true, provider.name)).join('') || '<p class="muted slot-provider-empty">এই প্রোভাইডারের গেম এখনো যোগ করা হয়নি।</p>'}
+      </div>
+    </div>
+  `);
+  requestAnimationFrame(() => {
+    const strip = document.querySelector('.slot-provider-strip');
+    if (strip) strip.scrollLeft = previousProviderScroll;
+  });
+}
+
 function filterGames(id) {
   isPlayingGame = false;
   const c = categories.find(x => x.id === id);
   const categoryName = String(c?.name || '');
   const isSlotsCategory = /slot/i.test(categoryName);
+  if (isSlotsCategory) return slotProviderPage('jili');
   const isLiveCategory = /live/i.test(categoryName);
   const categoryGames = games.filter(g => g.category_id === id);
   const list = id === 'favorites'
@@ -742,6 +1160,12 @@ function authMode(m) {
   const currentMode = m;
   const f = $('#authform');
   if (!f) return;
+  const authCard = f.closest('.auth-card');
+  if (authCard) {
+    authCard.classList.remove('auth-login-mode','auth-register-mode');
+    void authCard.offsetWidth;
+    authCard.classList.add(m === 'register' ? 'auth-register-mode' : 'auth-login-mode');
+  }
   $('#confirmPasswordWrap').classList.toggle('hidden',m !== 'register');
   f.elements.confirmPassword.required = m === 'register';
   f.elements.password.autocomplete = m === 'register' ? 'new-password' : 'current-password';
@@ -767,7 +1191,7 @@ function authMode(m) {
     const confirmPassword = confirmInput.value;
     // Ignore accidental leading/trailing whitespace and equivalent Unicode forms.
     if (currentMode === 'register' && password !== confirmPassword) {
-      toast('পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মিলছে না');
+      toast('পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মিলছে না', 'error');
       confirmInput.focus();
       return;
     }
@@ -782,13 +1206,24 @@ function authMode(m) {
       localStorage.setItem('tk777_token',token);
       me = r.user;
       home();
-    } catch (err) { toast(err.message); }
+      if (currentMode === 'register' && r.signupBonusAwarded === true) showSignupBonusPopup(r.signupBonusAmount??109,r.signupBonusMessage||'নতুন প্লেয়ার বোনাস {amount} টাকা পেয়েছেন। গেম খেলুন ও জয়ী হন।');
+    } catch (err) {
+      if (currentMode === 'login') {
+        const hint = $('#authHint');
+        if (hint) hint.textContent = err.message || 'লগইন করা যায়নি। আবার চেষ্টা করুন।';
+      } else {
+        toast(err.message, 'error');
+      }
+    }
   };
 }
 /* MEMBER AND PAGES */
 
 
 
+let withdrawMinimumAmount=100,withdrawMethodLimits={bkash:100,nagad:100,rocket:100},withdrawAmountPlaceholder='100 ~ 15,000',withdrawMethodPlaceholders={bkash:'100 ~ 15,000',nagad:'100 ~ 15,000',rocket:'100 ~ 15,000'};
+async function loadWithdrawMinimumAmount(){try{const config=await api('/support-settings');withdrawMethodLimits={bkash:Math.max(1,Number(config.withdrawal_limits?.bkash)||Number(config.minimum_withdraw_amount)||100),nagad:Math.max(1,Number(config.withdrawal_limits?.nagad)||Number(config.minimum_withdraw_amount)||100),rocket:Math.max(1,Number(config.withdrawal_limits?.rocket)||Number(config.minimum_withdraw_amount)||100)};withdrawAmountPlaceholder=String(config.withdraw_amount_placeholder||'100 ~ 15,000');withdrawMethodPlaceholders={bkash:String(config.withdrawal_amount_placeholders?.bkash||withdrawAmountPlaceholder),nagad:String(config.withdrawal_amount_placeholders?.nagad||withdrawAmountPlaceholder),rocket:String(config.withdrawal_amount_placeholders?.rocket||withdrawAmountPlaceholder)};updateWithdrawMethodLimit();updateWithdrawSubmitState();}catch(e){}}
+function updateWithdrawMethodLimit(){const method=selectedWithdrawAccount?.method||selectedWithdrawMethod.replace(/^Demo\\s+/i,'');const key=method==='bKash'?'bkash':method==='Nagad'?'nagad':method==='Rocket'?'rocket':'';withdrawMinimumAmount=key?withdrawMethodLimits[key]:Math.min(...Object.values(withdrawMethodLimits));const input=document.getElementById('withdrawCoinAmount');if(input){input.min=String(withdrawMinimumAmount);input.placeholder=key?withdrawMethodPlaceholders[key]:withdrawAmountPlaceholder;}updateWithdrawSubmitState();}
 let selectedWithdrawMethod = '';
 function setWithdrawAmount(amount){const input=document.getElementById('withdrawCoinAmount');if(input){input.value=String(amount);input.dispatchEvent(new Event('input',{bubbles:true}));}}
 function selectWithdrawMethod(method){
@@ -804,86 +1239,286 @@ function showWithdrawDemoIds(kind){
  const ids=kind?(withdrawDemoIds[kind]||[]):[];
  box.innerHTML=ids.length?'<small>'+esc(withdrawText('demoIdsLabel'))+' </small>'+ids.map(x=>'<span class="demo-withdraw-code">'+esc(x)+'</span>').join(' '):'<small>'+esc(withdrawText('noDemoIds'))+'</small>';
 }
+let withdrawBankAccounts=[],selectedWithdrawAccount=null,withdrawActiveMethod='Nagad',withdrawActiveCard=0,withdrawCardScrollLock=false;
+const withdrawMethods=['Nagad','bKash','Rocket'];
+function withdrawAccountsForMethod(method){return withdrawBankAccounts.filter(x=>x.method===method);}
+function withdrawFormatDate(value){
+ if(!value)return 'তারিখ পাওয়া যায়নি';
+ const raw=String(value).replace(' ','T');
+ const date=new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw)?raw:raw+'Z');
+ if(Number.isNaN(date.getTime()))return String(value);
+ const pad=n=>String(n).padStart(2,'0');return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate())+' '+pad(date.getHours())+':'+pad(date.getMinutes())+':'+pad(date.getSeconds());
+}
+function withdrawMaskedNumber(value){
+ const digits=String(value||'').replace(/\D/g,'');
+ return '••••••'+digits.slice(-4);
+}
+function renderWithdrawAccountCards(){
+ const tabs=document.getElementById('withdrawMethodTabs');
+ const title=document.getElementById('withdrawBoundTitle');
+ const track=document.getElementById('withdrawCardTrack');
+ const dots=document.getElementById('withdrawCardDots');
+ if(!tabs||!title||!track||!dots)return;
+ tabs.innerHTML=withdrawMethods.map(method=>{
+  const count=withdrawAccountsForMethod(method).length;
+  const key=method==='bKash'?'bkash':method==='Nagad'?'nagad':'rocket';
+  const image=withdrawButtonImages[key];
+  return '<button type="button" class="withdraw-bank-tab'+(withdrawActiveMethod===method?' active':'')+'" onclick="setWithdrawActiveMethod(\''+method+'\')">'+(image?'<img src="'+esc(image)+'" alt="'+method+'">':'<span>'+method+'</span>')+'</button>';
+ }).join('');
+ const accounts=withdrawAccountsForMethod(withdrawActiveMethod);
+ title.textContent='Saved Numbers ('+withdrawBankAccounts.length+'/5)';
+ if(!accounts.length){
+  track.innerHTML='<div class="withdraw-empty-card">এই পদ্ধতিতে কোনো নম্বর যোগ করা হয়নি।</div>';
+  dots.innerHTML='';
+  selectedWithdrawAccount=null;
+  selectedWithdrawMethod='';
+  return;
+ }
+ withdrawActiveCard=Math.max(0,Math.min(withdrawActiveCard,accounts.length-1));
+ track.innerHTML=accounts.map((account,index)=>{
+  const selected=selectedWithdrawAccount&&selectedWithdrawAccount.number===account.number&&selectedWithdrawAccount.method===account.method;
+  return '<button type="button" class="withdraw-bank-card'+(selected?' selected':'')+'" data-card-index="'+index+'" onclick="chooseWithdrawCard('+index+')"><span class="withdraw-card-brand"><span class="withdraw-card-wallet">▣</span>'+esc(account.method)+'</span><strong>'+esc(withdrawMaskedNumber(account.number))+'</strong><time>'+esc(withdrawFormatDate(account.created_at))+'</time></button>';
+ }).join('');
+ dots.innerHTML=accounts.length>1?accounts.map((x,i)=>'<button type="button" class="withdraw-card-dot'+(i===withdrawActiveCard?' active':'')+'" aria-label="নম্বর '+(i+1)+'" onclick="chooseWithdrawCard('+i+')"></button>').join(''):'';
+ const current=accounts[withdrawActiveCard];
+ if(current&&!selectedWithdrawAccount)chooseWithdrawCard(withdrawActiveCard,false);
+ else if(current&&selectedWithdrawAccount&&current.number!==selectedWithdrawAccount.number)chooseWithdrawCard(withdrawActiveCard,false);
+}
+function chooseWithdrawMethod(method){
+ const wanted=String(method||'').replace(/^Demo\\s+/i,'');
+ if(!withdrawAccountsForMethod(wanted).length){toast('এই পদ্ধতিতে কোনো সংরক্ষিত নম্বর নেই।');return;}
+ setWithdrawActiveMethod(wanted);
+}
+function setWithdrawActiveMethod(method){
+ if(!withdrawMethods.includes(method))return;
+ withdrawActiveMethod=method;withdrawActiveCard=0;
+ const accounts=withdrawAccountsForMethod(method);
+ selectedWithdrawAccount=null;selectedWithdrawMethod='';
+ if(accounts.length)chooseWithdrawCard(0,false);
+ renderWithdrawAccountCards();
+}
+function chooseWithdrawCard(index,rerender=true){
+ const accounts=withdrawAccountsForMethod(withdrawActiveMethod);
+ const account=accounts[Number(index)];if(!account)return;
+ withdrawActiveCard=Number(index);selectedWithdrawAccount=account;
+ selectWithdrawMethod('Demo '+account.method);
+ updateWithdrawMethodLimit();
+ if(rerender){
+  renderWithdrawAccountCards();
+  const track=document.getElementById('withdrawCardTrack');
+  if(track){const card=track.querySelectorAll('.withdraw-bank-card')[Number(index)];if(card){const trackRect=track.getBoundingClientRect(),cardRect=card.getBoundingClientRect();track.scrollTo({left:track.scrollLeft+(cardRect.left+cardRect.width/2)-(trackRect.left+trackRect.width/2),behavior:'smooth'});}}
+ }
+}
+function handleWithdrawCardScroll(){
+ const track=document.getElementById('withdrawCardTrack');if(!track||withdrawCardScrollLock)return;
+ const cards=[...track.querySelectorAll('.withdraw-bank-card')];
+ const trackRect=track.getBoundingClientRect(),center=trackRect.left+trackRect.width/2;
+ const index=cards.reduce((best,card,i)=>Math.abs(card.getBoundingClientRect().left+card.getBoundingClientRect().width/2-center)<Math.abs(cards[best]?.getBoundingClientRect().left+cards[best]?.getBoundingClientRect().width/2-center)?i:best,0);
+ if(index!==withdrawActiveCard){
+  chooseWithdrawCard(index,false);
+  track.querySelectorAll('.withdraw-bank-card').forEach((card,i)=>card.classList.toggle('selected',i===index));
+  document.querySelectorAll('#withdrawCardDots .withdraw-card-dot').forEach((dot,i)=>dot.classList.toggle('active',i===index));
+ }
+}
+let withdrawAddMethod='bKash';
+function openWithdrawAddModal(){
+ const modal=document.getElementById('withdrawAddModal');if(!modal)return;
+ 
+ if(withdrawBankAccounts.length>=5){toast('সর্বোচ্চ ৫টি নাম্বার যোগ করা যাবে। নতুন নাম্বার যোগ করতে একটি পুরোনো নাম্বার মুছে দিন।');return;}
+ withdrawAddMethod=withdrawActiveMethod||'bKash';
+ const number=document.getElementById('withdrawAddNumber');if(number)number.value='';
+ const message=document.getElementById('withdrawAddMessage');if(message)message.textContent='';
+ renderWithdrawAddMethods();modal.hidden=false;document.body.classList.add('withdraw-modal-open');
+}
+function closeWithdrawDuplicateWalletPopup(){const popup=document.getElementById('withdrawDuplicateWalletPopup');if(popup)popup.hidden=true;}
+function closeWithdrawAddModal(){
+ const modal=document.getElementById('withdrawAddModal');if(modal)modal.hidden=true;
+ document.body.classList.remove('withdraw-modal-open');
+}
+function renderWithdrawAddMethods(){
+ const box=document.getElementById('withdrawAddMethods'),type=document.getElementById('withdrawAddType');if(!box)return;
+ box.innerHTML=withdrawMethods.map(method=>{const key=method==='bKash'?'bkash':method==='Nagad'?'nagad':'rocket',img=withdrawButtonImages[key];return '<button type="button" class="withdraw-add-method'+(method===withdrawAddMethod?' active':'')+'" onclick="setWithdrawAddMethod(\''+method+'\')">'+(img?'<img src="'+esc(img)+'" alt="'+method+'">':'<span>'+method+'</span>')+'</button>';}).join('');
+ if(type)type.textContent=withdrawAddMethod;
+}
+function setWithdrawAddMethod(method){if(!withdrawMethods.includes(method))return;withdrawAddMethod=method;renderWithdrawAddMethods();}
+async function saveWithdrawAddedAccount(){
+ const input=document.getElementById('withdrawAddNumber'),message=document.getElementById('withdrawAddMessage'),button=document.querySelector('.withdraw-add-confirm');
+ const number=String(input?.value||'').replace(/\D/g,'');
+ if(withdrawBankAccounts.length>=5){if(message)message.textContent='সর্বোচ্চ ৫টি নাম্বার যোগ করা যাবে।';return;}
+ if(!/^01[3-9]\d{8}$/.test(number)){if(message)message.textContent='সঠিক ১১ সংখ্যার বাংলাদেশি নম্বর দিন';return;}
+ 
+ if(button){button.disabled=true;button.textContent='Saving...';}
+ try{
+  const result=await api('/bank-accounts',{method:withdrawAddMethod,number});
+  withdrawBankAccounts=Array.isArray(result.accounts)?result.accounts:[...withdrawBankAccounts,{method:withdrawAddMethod,number}];
+  withdrawActiveMethod=withdrawAddMethod;
+  const list=withdrawAccountsForMethod(withdrawActiveMethod);
+  withdrawActiveCard=Math.max(0,list.findIndex(x=>x.number===number));
+  selectedWithdrawAccount=list[withdrawActiveCard]||null;
+  selectedWithdrawMethod='Demo '+withdrawAddMethod;
+  closeWithdrawAddModal();renderWithdrawAccountCards();chooseWithdrawCard(withdrawActiveCard,true);
+  toast('নম্বর সফলভাবে যোগ হয়েছে');
+ }catch(error){
+  const errorText=String(error?.message||'');
+  if(/আগে থেকেই|যুক্ত আছে|already|duplicate/i.test(errorText)){
+   const popup=document.getElementById('withdrawDuplicateWalletPopup');
+   const duplicateNumberTitle=popup?.querySelector('.withdraw-duplicate-dialog h3');
+   if(duplicateNumberTitle)duplicateNumberTitle.textContent=number;
+   if(popup)popup.hidden=false;
+  }else if(message)message.textContent=errorText||'নম্বর যোগ করা যায়নি';
+ }
+ finally{if(button){button.disabled=false;button.textContent='OK';}}
+}
+async function loadWithdrawBankAccounts(){
+ const hint=document.getElementById('withdrawAccountHint');
+ try{
+  const d=await api('/bank-accounts');withdrawBankAccounts=Array.isArray(d.accounts)?d.accounts:[];
+  if(!withdrawBankAccounts.length){
+   if(hint)hint.innerHTML='উইথড্র করার আগে <a href="#" onclick="page(\'bank\');return false">Bank Account</a> থেকে নম্বর যোগ করুন।';
+   renderWithdrawAccountCards();return;
+  }
+  const first=withdrawMethods.find(method=>withdrawAccountsForMethod(method).length);
+  withdrawActiveMethod=first||'Nagad';
+  withdrawActiveCard=0;
+  chooseWithdrawCard(0,false);
+  renderWithdrawAccountCards();
+ }catch(e){if(hint)hint.textContent=e.message||'নম্বর লোড করা যায়নি';}
+}
 async function withdrawPage(){
- if(!me)return showAuth();selectedWithdrawMethod='';
- shell(`<div class="page member-subpage"><div class="member-subpage-heading"><button onclick="page('member')">‹</button><h2>${esc(withdrawText('pageTitle'))}</h2></div>
- <div class="card coin-request-card"><p class="muted">${esc(withdrawText('safetyNote'))}</p><label for="withdrawWalletNumber" style="display:block;font-size:15px;font-weight:700;margin:12px 0 6px">ওয়ালেট নম্বর</label><div style="display:flex;gap:8px;align-items:center"><input id="withdrawWalletNumber" class="field" type="tel" inputmode="numeric" autocomplete="tel" maxlength="20" placeholder="ওয়ালেট নাম্বার দিন" style="flex:1;width:100%;box-sizing:border-box;min-width:0;font-size:14px;height:32px;min-height:32px;padding:4px 8px"><button id="saveWithdrawWalletBtn" type="button" class="primary" onclick="saveWithdrawWalletNumber()" style="width:auto;min-width:64px;padding:10px 14px;margin:0">সেভ</button></div><small id="withdrawWalletMsg" class="muted"></small><h3>${esc(withdrawText('methodTitle'))}</h3><div class="demo-payment-methods">
- <button type="button" class="demo-payment-method withdraw-method" data-method="Demo bKash" onclick="selectWithdrawMethod('Demo bKash');showWithdrawDemoIds('bkash')">${withdrawButtonImages.bkash ? '<img src="'+esc(withdrawButtonImages.bkash)+'" alt="bKash" style="width:100%;height:34px;object-fit:contain">' : esc(withdrawText('methodBkash'))} <small>${esc(withdrawText('demoBadge'))}</small></button>
- <button type="button" class="demo-payment-method withdraw-method" data-method="Demo Nagad" onclick="selectWithdrawMethod('Demo Nagad');showWithdrawDemoIds('nagad')">${withdrawButtonImages.nagad ? '<img src="'+esc(withdrawButtonImages.nagad)+'" alt="Nagad" style="width:100%;height:34px;object-fit:contain">' : esc(withdrawText('methodNagad'))} <small>${esc(withdrawText('demoBadge'))}</small></button>
- <button type="button" class="demo-payment-method withdraw-method" data-method="Demo Rocket" onclick="selectWithdrawMethod('Demo Rocket');showWithdrawDemoIds('rocket')">${withdrawButtonImages.rocket ? '<img src="'+esc(withdrawButtonImages.rocket)+'" alt="Rocket" style="width:100%;height:34px;object-fit:contain">' : esc(withdrawText('methodRocket'))} <small>${esc(withdrawText('demoBadge'))}</small></button></div>
- <div id="withdrawDemoIdList" class="muted">${esc(withdrawText('demoIdsHint'))}</div><label for="withdrawCoinAmount">${esc(withdrawText('amountLabel'))}</label><input id="withdrawCoinAmount" class="field" type="number" min="1" step="1" inputmode="numeric" placeholder="${esc(withdrawText('amountPlaceholder'))}"><div class="withdraw-quick-amounts" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px"><button type="button" class="secondary" onclick="setWithdrawAmount(100)" style="min-width:58px;padding:8px 12px;margin:0">100</button><button type="button" class="secondary" onclick="setWithdrawAmount(200)" style="min-width:58px;padding:8px 12px;margin:0">200</button><button type="button" class="secondary" onclick="setWithdrawAmount(300)" style="min-width:58px;padding:8px 12px;margin:0">300</button><button type="button" class="secondary" onclick="setWithdrawAmount(500)" style="min-width:58px;padding:8px 12px;margin:0">500</button><button type="button" class="secondary" onclick="setWithdrawAmount(1000)" style="min-width:58px;padding:8px 12px;margin:0">1000</button></div>
- <small class="muted">${esc(withdrawText('balanceLabel'))} <b>${Number(me.balance||0).toLocaleString('en-US')} টাকা</b></small><div id="withdrawPasswordSetup" style="margin:14px 0"><label for="withdrawPasswordSet" style="display:block;font-weight:700;margin-bottom:6px">৬ সংখ্যার উইথড্র পাসওয়ার্ড সেট করুন</label><div style="display:flex;gap:8px;align-items:center"><input id="withdrawPasswordSet" class="field" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="৬ সংখ্যার পাসওয়ার্ড" style="flex:1;min-width:0;min-height:42px;padding:9px"><button id="saveWithdrawPasswordBtn" type="button" class="primary" onclick="saveWithdrawPassword()" style="width:auto;min-width:64px;padding:10px 14px;margin:0">সেভ</button></div><small id="withdrawPasswordMsg" class="muted"></small></div><div id="withdrawPasswordEntry" hidden><label for="withdrawPassword" style="display:block;font-weight:700;margin:10px 0 6px">উইথড্র পাসওয়ার্ড</label><input id="withdrawPassword" class="field" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="৬ সংখ্যার পাসওয়ার্ড দিন" style="max-width:220px"></div><button class="primary" onclick="submitWithdrawRequest()">${esc(withdrawText('submitButton'))}</button><p id="withdrawRequestMsg" class="muted"></p></div>
-<button class="secondary" onclick="page('member')">${esc(withdrawText('backButton'))}</button></div>`);
- loadWithdrawWalletNumber();
- loadWithdrawPassword();
+ if(!me)return showAuth();
+ await tk777BackgroundSettingsPromise;selectedWithdrawMethod='';selectedWithdrawAccount=null;withdrawBankAccounts=[];withdrawActiveMethod='Nagad';withdrawActiveCard=0;
+ shell(`<div class="page member-subpage withdraw-reference-page"><header class="withdraw-reference-header"><button type="button" onclick="page('member')" aria-label="ফিরে যান">‹</button><h2>${esc(withdrawText('pageTitle'))}</h2><button type="button" class="withdraw-history-shortcut" onclick="page('withdrawRecord')" aria-label="উইথড্র হিস্ট্রি">▤</button></header>
+ <main class="withdraw-reference-content"><section id="withdrawPasswordGate" class="withdraw-password-setup" hidden><h3>Set Withdrawal Password</h3><div class="withdraw-input-row"><label for="withdrawPasswordSet">Transaction<br>Password</label><input id="withdrawPasswordSet" class="field" type="password" inputmode="numeric" autocomplete="new-password" maxlength="50" placeholder="নিম্ন ৬ টি পাসওয়ার্ড দিন"><button type="button" class="withdraw-eye" onclick="toggleWithdrawPassword('withdrawPasswordSet',this)" aria-label="পাসওয়ার্ড দেখান">${withdrawEyeIcon(false)}</button></div><button id="saveWithdrawPasswordBtn" type="button" class="withdraw-save-password" onclick="saveWithdrawPassword()">Save Password</button><small id="withdrawPasswordMsg" class="muted"></small></section><div id="withdrawMainContent" hidden>
+ <div id="withdrawEligibleAccounts" hidden><section class="withdraw-bank-selector"><div id="withdrawMethodTabs" class="withdraw-method-tabs"></div><h3 id="withdrawBoundTitle" class="withdraw-bound-title">Bound accounts</h3><div id="withdrawCardTrack" class="withdraw-card-track" onscroll="handleWithdrawCardScroll()"><div class="withdraw-empty-card">নম্বর লোড হচ্ছে...</div></div><div id="withdrawCardDots" class="withdraw-card-dots"></div><button type="button" class="withdraw-add-account-fab" onclick="openWithdrawAddModal()" aria-label="নতুন নম্বর যোগ করুন">+</button><small id="withdrawAccountHint" class="muted">Bank Account-এ সংরক্ষিত নম্বরগুলো এখানে দেখা যাবে।</small></section>
+ <section class="withdraw-reference-details"><p class="withdraw-time-note">Withdrawal time: <b>24 hours</b></p><p class="withdraw-safety-note">${esc(withdrawText('safetyNote'))}</p><p class="withdraw-daily-note">Daily withdrawal 99 (Times), Remaining withdrawal 99 (Times)</p><p class="withdraw-wallet-line">Main Wallet : ৳ <span id="withdrawMainWalletValue">${Number(me.balance||0).toLocaleString('en-US')}</span><br>Available Amount : ৳ <span id="withdrawAvailableAmountValue">${Number(me.balance||0).toLocaleString('en-US')}</span></p><button type="button" class="withdraw-refresh-balance" id="withdrawRefreshBalanceButton" onclick="showWithdrawRefreshPopup()">⟳ Refresh Balance</button></section>
+ </div>
+ <section id="withdrawTurnoverSection" class="withdraw-turnover-section" aria-live="polite"><h3>Withdrawal turnover requirements</h3><p id="withdrawTurnoverNotice" class="withdraw-turnover-notice" hidden>Please complete the required turnover for withdrawal.</p><div class="withdraw-turnover-table-wrap"><table class="withdraw-turnover-table"><thead><tr><th>Game type</th><th>Remaining turnover</th></tr></thead><tbody id="withdrawTurnoverRows"><tr><td colspan="2">লোড হচ্ছে...</td></tr></tbody></table></div><button type="button" class="withdraw-turnover-ok" onclick="home()">OK</button></section>
+ <div id="withdrawEligibleForm" hidden><div class="withdraw-form-caption">${esc(withdrawText('amountLabel'))}</div><div class="withdraw-input-row"><label for="withdrawCoinAmount">Amount</label><input id="withdrawCoinAmount" class="field" type="number" min="1" step="1" inputmode="numeric" oninput="updateWithdrawSubmitState()" placeholder="${esc(withdrawAmountPlaceholder)}"></div>
+ 
+ <div id="withdrawPasswordEntry" class="withdraw-input-row withdraw-password-entry" hidden><label for="withdrawPassword">Transaction<br>Password</label><input id="withdrawPassword" class="field" type="password" inputmode="numeric" autocomplete="current-password" maxlength="50" oninput="updateWithdrawSubmitState()" placeholder="Enter password"><button type="button" class="withdraw-eye" onclick="toggleWithdrawPassword('withdrawPassword',this)" aria-label="পাসওয়ার্ড দেখান">${withdrawEyeIcon(false)}</button></div><button class="primary withdraw-reference-submit" disabled onclick="submitWithdrawRequest()">${esc(withdrawText('submitButton'))}</button><p id="withdrawRequestMsg" class="muted" hidden></p></div></div></main><div id="withdrawRequestPopup" class="withdraw-request-popup" hidden><button class="withdraw-request-popup-backdrop" type="button" onclick="closeWithdrawRequestPopup()" aria-label="বন্ধ করুন"></button><section class="withdraw-request-popup-box" role="dialog" aria-modal="true"><p id="withdrawRequestPopupText"></p><button type="button" onclick="closeWithdrawRequestPopup()">OK</button></section></div><div id="withdrawRefreshPopup" class="withdraw-refresh-popup" hidden><div class="withdraw-refresh-popup-backdrop"></div><section class="withdraw-refresh-popup-box" role="dialog" aria-modal="true"><p>${esc(withdrawText('refreshPopupText')||'Transfer To Main Wallet')}</p><button type="button" onclick="confirmWithdrawRefresh()">OK</button></section></div><div id="withdrawAddModal" class="withdraw-add-modal" hidden><div class="withdraw-add-backdrop" onclick="closeWithdrawAddModal()"></div><section class="withdraw-add-dialog" role="dialog" aria-modal="true" aria-labelledby="withdrawAddTitle"><header><button type="button" onclick="closeWithdrawAddModal()" aria-label="বন্ধ করুন">‹</button><h3 id="withdrawAddTitle">Link E-wallet</h3><span></span></header><div class="withdraw-add-body"><p class="withdraw-add-label">Select E-wallet group</p><div id="withdrawAddMethods" class="withdraw-add-methods"></div><div class="withdraw-add-type-box"><p>E-wallet type</p><div id="withdrawAddType" class="withdraw-add-type-pill">bKash</div><label for="withdrawAddNumber">Account number</label><input id="withdrawAddNumber" class="field" type="tel" inputmode="numeric" maxlength="11" placeholder="১১ সংখ্যার নাম্বার বসান"></div><button type="button" class="withdraw-add-confirm" onclick="saveWithdrawAddedAccount()">OK</button><p id="withdrawAddMessage" class="withdraw-add-message"></p></div></section></div><div id="withdrawDuplicateWalletPopup" class="withdraw-duplicate-popup" hidden><button type="button" class="withdraw-duplicate-backdrop" onclick="closeWithdrawDuplicateWalletPopup()" aria-label="বন্ধ করুন"></button><section class="withdraw-duplicate-dialog" role="alertdialog" aria-modal="true"><div class="withdraw-duplicate-icon">!</div><h3>নাম্বারটি আগে থেকেই যুক্ত</h3><p>এই ওয়ালেট নাম্বার টি আগে থেকে অন্য একাউন্ট এর সাথে যুক্ত আছে</p><button type="button" onclick="closeWithdrawDuplicateWalletPopup()">ঠিক আছে</button></section></div></div>`);
+ loadWithdrawBankAccounts();
+ loadWithdrawPassword();loadWithdrawMinimumAmount();
+ updateWithdrawSubmitState();
 }
-async function loadWithdrawWalletNumber(){
- const input=document.getElementById('withdrawWalletNumber'),btn=document.getElementById('saveWithdrawWalletBtn'),msg=document.getElementById('withdrawWalletMsg');if(!input)return;
- try{const d=await api('/wallet-number');if(d.walletNumber){input.value=d.walletNumber;input.readOnly=true;input.style.background='#d00000';input.style.color='#ffeb00';input.style.fontWeight='900';input.style.textShadow='1px 1px 0 #7a0000, 2px 2px 0 rgba(120,0,0,.35)';input.style.border='1px solid #a00000';input.style.height='32px';input.style.minHeight='32px';input.style.padding='4px 8px';input.style.boxSizing='border-box';input.style.width='100%';if(btn)btn.remove();if(msg)msg.textContent='নম্বর সেভ করা আছে।';}}
- catch(e){if(msg)msg.textContent=e.message;}
-}
-async function saveWithdrawWalletNumber(){
- const input=document.getElementById('withdrawWalletNumber'),msg=document.getElementById('withdrawWalletMsg'),btn=document.getElementById('saveWithdrawWalletBtn'),walletNumber=String(input?.value||'').trim();
- if(!/^[0-9+ -]{8,20}$/.test(walletNumber)){if(msg)msg.textContent='সঠিক ওয়ালেট নম্বর লিখুন।';return;}
- if(!confirm('এই নম্বরটি একবার সেভ করবেন? পরে নিজে পরিবর্তন করতে পারবেন না।'))return;
- try{const d=await api('/wallet-number',{walletNumber});input.value=d.walletNumber;input.readOnly=true;input.style.background='#d00000';input.style.color='#ffeb00';input.style.fontWeight='900';input.style.textShadow='1px 1px 0 #7a0000, 2px 2px 0 rgba(120,0,0,.35)';input.style.border='1px solid #a00000';input.style.height='32px';input.style.minHeight='32px';input.style.padding='4px 8px';input.style.boxSizing='border-box';input.style.width='100%';if(btn)btn.remove();if(msg)msg.textContent='নম্বর সেভ হয়েছে।';}catch(e){if(msg)msg.textContent=e.message;}
+function withdrawEyeIcon(show){return !show?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
+function toggleWithdrawPassword(id,button){const input=document.getElementById(id);if(!input)return;input.type=input.type==='password'?'text':'password';if(button){const visible=input.type==='text';button.innerHTML=withdrawEyeIcon(visible);button.setAttribute('aria-label',visible?'পাসওয়ার্ড লুকান':'পাসওয়ার্ড দেখান');}}
+function updateWithdrawSubmitState(){const amount=Number(document.getElementById('withdrawCoinAmount')?.value),password=String(document.getElementById('withdrawPassword')?.value||''),button=document.querySelector('.withdraw-reference-submit');if(!button)return;const ready=Number.isSafeInteger(amount)&&amount>=withdrawMinimumAmount&&/^\d{6,50}$/.test(password);button.disabled=!ready;button.classList.toggle('is-ready',ready);}
+async function loadWithdrawTurnover(){
+ const section=document.getElementById('withdrawTurnoverSection'),rows=document.getElementById('withdrawTurnoverRows'),notice=document.getElementById('withdrawTurnoverNotice'),accounts=document.getElementById('withdrawEligibleAccounts'),form=document.getElementById('withdrawEligibleForm');
+ if(!section||!rows)return;
+ section.hidden=true;
+ if(accounts)accounts.hidden=true;if(form)form.hidden=true;
+ rows.innerHTML='<tr><td colspan="2">লোড হচ্ছে...</td></tr>';
+ if(notice)notice.hidden=true;
+ try{
+  const d=await api('/withdraw-turnover');
+  const remaining=Math.max(0,Number(d.remaining||0));
+  const complete=d.isComplete===true||remaining<=0.009;
+  rows.innerHTML='<tr><td>'+esc(d.gameType||'General')+'</td><td class="'+(complete?'is-complete':'is-pending')+'">'+remaining.toFixed(2)+'</td></tr>';
+  section.hidden=complete;
+  if(notice){notice.hidden=complete;notice.textContent='Please complete the required turnover for withdrawal.';}
+  if(accounts)accounts.hidden=false;if(form)form.hidden=!complete;
+ }catch(e){
+  section.hidden=false;
+  rows.innerHTML='<tr><td colspan="2">'+esc(e.message||'টার্নওভার লোড করা যায়নি')+'</td></tr>';
+  if(notice){notice.hidden=false;notice.textContent='টার্নওভার যাচাই করা যাচ্ছে না। পরে আবার চেষ্টা করুন।';}
+ }
 }
 async function loadWithdrawPassword(){
- const setup=document.getElementById('withdrawPasswordSetup'),entry=document.getElementById('withdrawPasswordEntry');if(!setup||!entry)return;
- try{const d=await api('/withdraw-password/status');if(d.passwordSet){setup.remove();entry.hidden=false;}else{setup.hidden=false;entry.hidden=true;}}
- catch(e){const msg=document.getElementById('withdrawPasswordMsg');if(msg)msg.textContent=e.message;}
+ const gate=document.getElementById('withdrawPasswordGate'),main=document.getElementById('withdrawMainContent'),entry=document.getElementById('withdrawPasswordEntry');if(!gate||!main||!entry)return;
+ try{const d=await api('/withdraw-password/status');if(d.passwordSet){gate.hidden=true;main.hidden=false;entry.hidden=false;loadWithdrawTurnover();}else{gate.hidden=false;main.hidden=true;}updateWithdrawSubmitState();}
+ catch(e){gate.hidden=false;main.hidden=true;const msg=document.getElementById('withdrawPasswordMsg');if(msg)msg.textContent=e.message||'পাসওয়ার্ড যাচাই করা যায়নি।';}
 }
 async function saveWithdrawPassword(){
  const input=document.getElementById('withdrawPasswordSet'),msg=document.getElementById('withdrawPasswordMsg'),btn=document.getElementById('saveWithdrawPasswordBtn'),password=String(input?.value||'');
- if(!/^\d{6}$/.test(password)){if(msg)msg.textContent='ঠিক ৬ সংখ্যার পাসওয়ার্ড দিন।';return;}
+ if(!/^\d{6,50}$/.test(password)){if(msg)msg.textContent='নিম্ন ৬ টি পাসওয়ার্ড দিন।';return;}
  if(!confirm('এই উইথড্র পাসওয়ার্ডটি একবার সেট করবেন? পরে নিজে পরিবর্তন করতে পারবেন না।'))return;
- try{await api('/withdraw-password/set',{password});const setup=document.getElementById('withdrawPasswordSetup'),entry=document.getElementById('withdrawPasswordEntry');if(setup)setup.remove();if(entry)entry.hidden=false;const pass=document.getElementById('withdrawPassword');if(pass)pass.focus();if(msg)msg.textContent='উইথড্র পাসওয়ার্ড সেভ হয়েছে।';}catch(e){if(msg)msg.textContent=e.message;}
+ try{await api('/withdraw-password/set',{password});const gate=document.getElementById('withdrawPasswordGate'),main=document.getElementById('withdrawMainContent'),entry=document.getElementById('withdrawPasswordEntry');if(gate)gate.hidden=true;if(main)main.hidden=false;if(entry)entry.hidden=false;loadWithdrawTurnover();const pass=document.getElementById('withdrawPassword');if(pass)pass.focus();updateWithdrawSubmitState();}catch(e){if(msg)msg.textContent=e.message;}
 }
 async function loadWithdrawRequests(){
  const box=document.getElementById('withdrawRequestHistory');if(!box)return;
- try{const d=await api('/withdraw-requests');box.innerHTML=(d.requests||[]).map(x=>'<div class="history-row"><span>'+esc(x.method)+' · '+Number(x.amount)+' '+esc(withdrawText('historyCoinSuffix'))+'<small>'+esc(x.created_at)+'</small></span><b>'+esc(x.status==='approved'?withdrawText('statusApproved'):x.status==='rejected'?withdrawText('statusRejected'):withdrawText('statusPending'))+'</b></div>').join('')||esc(withdrawText('emptyHistory'));}catch(e){box.textContent=e.message;}
+ try{const d=await api('/withdraw-requests');box.innerHTML=(d.requests||[]).map(x=>'<div class="history-row"><span>'+esc(x.method)+' · '+Number(x.amount)+' '+'টাকা'+'<small>'+esc(x.created_at)+'</small></span><b>'+esc(x.status==='approved'?withdrawText('statusApproved'):x.status==='rejected'?withdrawText('statusRejected'):withdrawText('statusPending'))+'</b></div>').join('')||esc(withdrawText('emptyHistory'));}catch(e){box.textContent=e.message;}
 }
-async function withdrawRecordPage(){
- if(!me)return showAuth();
- shell('<div class="page member-subpage"><div class="member-subpage-heading"><button onclick="page(\'member\')">‹</button><h2>'+esc(withdrawText('recordTitle'))+'</h2></div><div id="withdrawRecordList" class="card">'+esc(withdrawText('loadingText'))+'</div><button class="secondary" onclick="page(\'member\')">'+esc(withdrawText('backButton'))+'</button></div>');
- const box=document.getElementById('withdrawRecordList');
- try{const d=await api('/withdraw-requests');box.innerHTML=(d.requests||[]).map(x=>'<div class="history-row"><span>'+esc(x.method)+' · '+Number(x.amount)+' '+esc(withdrawText('historyCoinSuffix'))+'<small>'+esc(x.created_at)+'</small></span><b>'+esc(x.status==='approved'?withdrawText('statusApproved'):x.status==='rejected'?withdrawText('statusRejected'):withdrawText('statusPending'))+'</b></div>').join('')||esc(withdrawText('emptyRecord'));}catch(e){box.textContent=e.message;}
-}
+
+function showWithdrawRequestPopup(message){const popup=document.getElementById('withdrawRequestPopup'),text=document.getElementById('withdrawRequestPopupText');if(text)text.textContent=String(message||'');if(popup)popup.hidden=false;}
+function closeWithdrawRequestPopup(){const popup=document.getElementById('withdrawRequestPopup');if(popup)popup.hidden=true;}
 async function submitWithdrawRequest(){
- const msg=document.getElementById('withdrawRequestMsg');if(!msg)return;
  const amount=Number(document.getElementById('withdrawCoinAmount')?.value);
- const walletInput=document.getElementById('withdrawWalletNumber');
  const password=String(document.getElementById('withdrawPassword')?.value||'');
- if(!selectedWithdrawMethod){msg.textContent=withdrawText('chooseMethodError');return;}
- if(!walletInput?.readOnly||!walletInput.value.trim()){msg.textContent='আগে ওয়ালেট নম্বর সেভ করুন।';return;}
- if(!/^\d{6}$/.test(password)){msg.textContent='৬ সংখ্যার উইথড্র পাসওয়ার্ড দিন।';return;}
- if(!Number.isSafeInteger(amount)||amount<1){msg.textContent=withdrawText('amountError');return;}
- if(amount>Number(me.balance||0)){msg.textContent=withdrawText('balanceError');return;}
- try{await api('/withdraw-requests',{method:selectedWithdrawMethod,amount,withdrawPassword:password});msg.textContent=withdrawText('successMessage');const pass=document.getElementById('withdrawPassword');if(pass)pass.value='';await loadWithdrawRequests();await refreshBalance();}
- catch(e){msg.textContent=e.message;}
+ if(!selectedWithdrawMethod){showWithdrawRequestPopup(withdrawText('chooseMethodError'));return;}
+ if(!selectedWithdrawAccount){showWithdrawRequestPopup('আগে Bank Account থেকে একটি নম্বর নির্বাচন করুন।');return;}
+ if(!/^\d{6,50}$/.test(password)){showWithdrawRequestPopup('নিম্ন ৬ টি পাসওয়ার্ড দিন।');return;}
+ if(!Number.isSafeInteger(amount)||amount<withdrawMinimumAmount){showWithdrawRequestPopup('সর্বনিম্ন Withdrawal Amount '+withdrawMinimumAmount.toLocaleString('en-US')+' টাকা।');return;}
+ if(amount>Number(me.balance||0)){showWithdrawRequestPopup(withdrawText('balanceError'));return;}
+ try{
+  const result=await api('/withdraw-requests',{method:selectedWithdrawMethod,amount,withdrawPassword:password,walletNumber:selectedWithdrawAccount.number});
+  if(result&&result.balance!==undefined){
+   me.balance=Number(result.balance);
+   const shown=money(me.balance);
+   for(const id of ['topBalanceValue','memberBalanceValue','gameBalance']){const el=document.getElementById(id);if(el)el.textContent=shown;}
+   for(const id of ['withdrawMainWalletValue','withdrawAvailableAmountValue']){const el=document.getElementById(id);if(el)el.textContent=me.balance.toLocaleString('en-US');}
+  }else{
+   me.balance=Math.max(0,Number(me.balance||0)-amount);
+  }
+  const pass=document.getElementById('withdrawPassword');if(pass)pass.value='';
+  await loadWithdrawRequests();
+  showWithdrawRequestPopup(withdrawText('successMessage'));
+ }catch(e){showWithdrawRequestPopup(e.message);}
 }
 
 
 
-async function inviteFriendsPage() {
-  if(!me)return showAuth();
-  shell('<div class="page invite-page"><div class="member-subpage-heading"><button onclick="page(\'member\')" aria-label="Back">‹</button><h2>Invite Friends</h2></div><div class="card"><h3>আপনার Referral Link</h3><p id="refRuleText">রেফার করুন এবং ১০৮ টাকা বোনাস পান</p><input class="field" id="referralLink" readonly value="লোড হচ্ছে..."><button class="primary" id="copyReferralLink" type="button">Copy Invite Link</button><div id="referralMsg" class="muted"></div></div><div class="card"><h3>Referral Summary</h3><p>মোট Invite: <b id="refTotal">—</b></p><p>সফল রেফার: <b id="refQualified">—</b></p><p>মোট Referral Bonus: <b id="refEarned">—</b> টাকা</p><small class="muted">প্রতি সফল রেফারে ২,০০০ টাকা গেম টার্নওভার পূরণ হলে ১০৮ টাকা স্বয়ংক্রিয়ভাবে পাবেন। নিচের অতিরিক্ত বোনাসগুলো আলাদাভাবে ক্লেইম করতে পারবেন।</small></div><div class="card referral-milestones"><h3>অতিরিক্ত Referral Bonus</h3><p class="muted">প্রতিটি ধাপের বোনাস একবার করে ক্লেইম করা যাবে।</p><div id="referralMilestoneList" class="milestone-list">লোড হচ্ছে...</div></div></div>');
-  try{
-    const d=await api('/referral'),link=window.location.origin+'/?ref='+encodeURIComponent(d.code),input=document.getElementById('referralLink');
-    if(input)input.value=link;
-    const rule=document.getElementById('refRuleText');if(rule)rule.textContent='রেফার করুন এবং ১০৮ টাকা বোনাস পান';
-    document.getElementById('refTotal').textContent=d.total;
-    document.getElementById('refQualified').textContent=d.qualified;
-    document.getElementById('refEarned').textContent=d.earned;
-    const list=document.getElementById('referralMilestoneList');
-    if(list)list.innerHTML=(d.milestones||[]).map(x=>'<div class="milestone-row"><div class="milestone-count"><b>'+x.milestone+' জন রেফার</b><small>'+x.amount+' টাকা বোনাস</small></div>'+(x.claimed?'<span class="milestone-done">ক্লেইম হয়েছে ✓</span>':x.available?'<button class="milestone-claim" type="button" onclick="claimReferralMilestone('+x.milestone+')">ক্লেইম নিন</button>':'<span class="milestone-locked">'+x.milestone+' জন পূর্ণ করুন</span>')+'</div>').join('');
-    document.getElementById('copyReferralLink').onclick=async()=>{
-      try{await navigator.clipboard.writeText(link);document.getElementById('referralMsg').textContent='Referral Link কপি হয়েছে।';}
-      catch{input.select();document.execCommand('copy');document.getElementById('referralMsg').textContent='Referral Link কপি হয়েছে।';}
-    };
-  }catch(e){const m=document.getElementById('referralMsg');if(m)m.textContent=e.message;}
+async function inviteFriendsPage(){
+ if(!me)return showAuth();
+ shell('<div class="page invite-page"><div class="member-subpage-heading invite-heading"><button onclick="page(\'member\')">‹</button><h2>Invite Friends</h2></div><nav class="invite-tabs"><button class="active" data-invite-tab="overview" onclick="inviteTab(\'overview\')">Overview</button><button data-invite-tab="rewards" onclick="inviteTab(\'rewards\')">Rewards</button><button data-invite-tab="earnings" onclick="inviteTab(\'earnings\')">Earnings</button><button data-invite-tab="records" onclick="inviteTab(\'records\')">Records</button><button data-invite-tab="invited" onclick="inviteTab(\'invited\')">Invited List</button></nav><div id="invitePageContent" class="invite-content">লোড হচ্ছে...</div></div>');
+ const inviteShell=document.querySelector('.shell');if(inviteShell)inviteShell.classList.add('invite-shell');
+ const inviteBottomNav=document.querySelector('.bottom');if(inviteBottomNav)inviteBottomNav.remove();
+ try{
+  const d=await api('/referral'),link=location.origin+'/?ref='+encodeURIComponent(d.code),cash=n=>'৳ '+Number(n||0).toLocaleString('en-US');
+  window.tk777InviteData=d;window.tk777InviteLink=link;
+  const claimed=(d.milestones||[]).filter(x=>x.claimed).reduce((s,x)=>s+Number(x.amount||0),0);
+  const rewardTiers=[{milestone:3,amount:30,icon:'🎁'},{milestone:7,amount:40,icon:'🏅'},{milestone:12,amount:50,icon:'🏆'},{milestone:20,amount:100,icon:'🎖️'},{milestone:50,amount:300,icon:'🌟'},{milestone:100,amount:500,icon:'🏆'},{milestone:200,amount:1000,icon:'💎'},{milestone:500,amount:3000,icon:'👑'},{milestone:1000,amount:5000,icon:'💎'}];
+  const rewards=rewardTiers.map(t=>{const x=(d.milestones||[]).find(v=>Number(v.milestone)===t.milestone)||{};const done=!!x.claimed,ready=!!x.available;return '<article class="invite-achievement-card"><span class="invite-achievement-icon">'+t.icon+'</span><div class="invite-achievement-copy"><b>Over '+t.milestone+' valid referral in total.</b><small>🪙 '+Number(t.amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'</small></div><div class="invite-achievement-action"><strong>'+Number(d.qualified||0)+'<small>/ '+t.milestone+'</small></strong><button '+(!ready||done?'disabled':'')+' onclick="claimReferralMilestone('+t.milestone+')">'+(done?'Received':'Available')+'</button></div></article>';}).join('');
+  const c=document.getElementById('invitePageContent');
+  c.innerHTML=String.raw`<section class="invite-panel active" data-invite-panel="overview">
+   <div class="invite-hero"><small>Invite 1 Friend and Earn Up to BDT 1,000</small><h2>Invite Friends</h2><p>Share your invite link and earn rewards</p><strong>৳ ${Number(d.bonus||108).toLocaleString('en-US')}</strong><small>per qualified referral</small></div>
+   <div class="invite-join-banner"><span>🎁</span><div><small>Invite Friends & Earn 3 Ways!</small><h2>Join Now!</h2><b>৳ 15,000.00</b><small>Invite friends and enjoy lifetime commission</small></div></div>
+   <div class="invite-link-card"><h3>Share with your friends</h3><div class="invite-share-row"><div class="invite-qr-art"><img id="inviteQrImage" alt="Invite QR Code"></div><div class="invite-link-side"><small>Your Invite Link</small><p id="inviteLinkValue"></p><button onclick="copyInviteLink()">Copy Invite Link</button></div></div><div class="invite-socials"><button onclick="shareInvite('facebook')">f</button><button onclick="shareInvite('x')">𝕏</button><button onclick="shareInvite('telegram')">➤</button><button onclick="shareInvite('whatsapp')">◉</button><button onclick="shareInvite('share')">•••</button></div></div>
+   <div class="invite-stats-grid"><div><small>Today's Income</small><b>৳ 0.00</b></div><div><small>Yesterday's Income</small><b>৳ 0.00</b></div><div><small>Registers</small><b>${Number(d.total||0)}</b></div><div><small>Valid Referral</small><b>${Number(d.qualified||0)}</b></div></div>
+   <h3 class="invite-section-heading">Rewards Released to Date</h3><div class="invite-reward-cards"><article><span>🌟</span><b>Invitation Rewards</b><strong>${cash(d.earned)}</strong></article><article><span>🏅</span><b>Achievement Rewards</b><strong>${cash(claimed)}</strong></article><article><span>🎁</span><b>Deposit Rebate</b><strong>—</strong></article><article><span>💎</span><b>Betting Rebate</b><strong>—</strong></article></div>
+   <div class="invite-info-card"><h3>Agent Commission Recommendation Award</h3><div class="invite-table-wrap"><table class="invite-table"><tr><th>VIP Level</th><th>Referral Bonus / Person</th><th>Requirements</th></tr><tr><td>VIP0</td><td>150</td><td>Deposit 200<br>Bet 3,500</td></tr><tr><td>VIP1–3</td><td>150</td><td>Deposit 200<br>Bet 3,500</td></tr><tr><td>VIP5–15</td><td>250</td><td>Deposit 300<br>Bet 5,000</td></tr><tr><td>VIP16–19</td><td>300</td><td>Deposit 400<br>Bet 8,000</td></tr><tr><td>VIP20–25</td><td>400</td><td>Deposit 500<br>Bet 10,000</td></tr></table></div><div class="invite-commission-box"><small>Deposit commission</small><b>2.2%</b><small>Betting commission</small><b>Level based</b></div><small class="invite-note">কমিশনের হারগুলো ভিডিওর ডিজাইন অনুযায়ী; সার্ভার এখনো কমিশন হিসাব করে না।</small></div>
+   <div class="invite-info-card"><h3>Leaderboard</h3><p>Who received the rewards</p><div class="invite-no-data">Leaderboard data is not connected yet.</div></div>
+   <div class="invite-calculator"><div class="invite-calculator-head"><span class="invite-calculator-icon" aria-hidden="true">💌</span><h3>Income<br>calculator</h3></div><strong class="invite-calculator-total" id="inviteCalcResult">${cash(d.bonus)}</strong><div class="invite-calculator-caption">Invite <b id="inviteCalcCountLabel">1</b> active users, expected revenue</div><input class="invite-calculator-range" id="inviteCalcCount" type="range" min="1" max="1000" step="1" value="1" oninput="calculateInviteIncome()"><div class="invite-calculator-scale"><span>1</span><span>1,000</span></div></div>
+   <div class="invite-info-card"><h3>Referral Summary</h3><p>প্রতি সফল রেফারে ${Number(d.threshold||2000).toLocaleString('en-US')} টাকা গেম টার্নওভার পূরণ হলে ${cash(d.bonus)} বোনাস পাবেন।</p><div class="invite-summary-line"><span>Total Invites</span><b>${Number(d.total||0)}</b></div><div class="invite-summary-line"><span>Qualified Referrals</span><b>${Number(d.qualified||0)}</b></div><div class="invite-summary-line"><span>Total Referral Bonus</span><b>${cash(d.earned)}</b></div></div>
+  </section>
+  <section class="invite-panel invite-achievement-panel" data-invite-panel="rewards"><div class="invite-reward-list">${rewards}</div></section>
+  <section class="invite-panel" data-invite-panel="earnings"><h3>Earnings</h3><div class="invite-earnings-total"><small>Total Income</small><strong>${cash(d.earned)}</strong></div><div class="invite-earnings-list"><div><span>Invitation Rewards</span><b>${cash(d.earned)}</b></div><div><span>Achievement Rewards</span><b>${cash(claimed)}</b></div><div><span>Deposit Rebate</span><b>—</b></div><div><span>Betting Rebate</span><b>—</b></div><div><span>Registers</span><b>${Number(d.total||0)}</b></div><div><span>Valid Referral</span><b>${Number(d.qualified||0)}</b></div></div><p class="invite-note">অন্যান্য আয়ের ক্যাটাগরির তথ্য সার্ভারে যুক্ত নেই।</p></section>
+  <section class="invite-panel" data-invite-panel="records"><h3>Records</h3><div class="invite-filter-card"><label>Record Type<select id="inviteRecordType" onchange="loadInviteRecords()"><option value="invitation">Invitation Rewards</option><option value="achievement">Achievement Rewards</option><option value="deposit">Deposit Rebate</option><option value="betting">Betting Rebate</option></select></label><label>Date range<button type="button" class="invite-date-range-button" onclick="openInviteDateRange()">▦ <span id="inviteRecordRangeText">12/10 - 12/10</span></button></label></div><div id="inviteDateRangePopup" class="invite-date-popup" hidden><div class="invite-date-sheet"><div class="invite-date-popup-top"><b id="inviteDateRangePreview">12/10 - 12/10</b><button type="button" onclick="clearInviteDateRange()">Clear</button></div><div class="invite-date-month"><button type="button" class="prev" onclick="changeInviteDateMonth(-1)">‹</button><strong id="inviteDateMonthTitle"></strong><button type="button" class="next" onclick="changeInviteDateMonth(1)">›</button></div><div class="invite-date-week"><span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span></div><div id="inviteDateCalendar" class="invite-date-calendar"></div><button type="button" class="invite-date-ok" onclick="applyInviteDateRange()">OK</button></div></div><div class="invite-record-table"><div><b>Registration date</b><b>Username</b><b>Amount</b></div><div id="inviteRecordRows" class="invite-no-data"><span>▱</span><b>লোড হচ্ছে...</b></div><footer>Total <strong id="inviteRecordTotal">0.00</strong></footer></div></section>
+  <section class="invite-panel" data-invite-panel="invited"><h3>Invited List</h3><div class="invite-invited-summary"><div><b>💎</b><span>Default</span><strong>${Number(d.total||0)}</strong></div><div><b>👥</b><span>Registers</span><strong>${Number(d.total||0)}</strong></div><div><b>✔</b><span>Valid Referral</span><strong>${Number(d.qualified||0)}</strong></div><div><b>📅</b><span>Current Month</span><strong>—</strong></div></div><div class="invite-filter-card invite-filter-inline"><label>Status<select id="inviteStatusFilter" onchange="loadInviteList()"><option value="all">All</option><option value="qualified">Qualified</option><option value="unqualified">Not Qualified</option></select></label><button type="button" onclick="setInviteToday()">Today</button><label>Date<button type="button" class="invite-date-range-button" onclick="openInviteDateRange('list')"><span id="inviteListRangeText">12/10 - 12/10</span></button></label></div><div id="inviteListRows" class="invite-no-data-large"><span>✉</span><b>লোড হচ্ছে...</b></div></section>`;
+  document.getElementById('inviteLinkValue').textContent=link;const qr=document.getElementById('inviteQrImage');if(qr)qr.src='https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data='+encodeURIComponent(link);inviteTab('overview');
+ }catch(e){const c=document.getElementById('invitePageContent');if(c)c.textContent=e.message||'তথ্য লোড করা যায়নি';}
 }
+let inviteRangeStart=null,inviteRangeEnd=null,inviteCalendarMonth=new Date(),inviteDateTarget='records',inviteAppliedStart=new Date(),inviteAppliedEnd=new Date();
+function inviteDateFmt(d){return String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0');}
+function inviteDateIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function inviteDateLabel(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function openInviteDateRange(target='records'){inviteDateTarget=target;inviteRangeStart=new Date(inviteAppliedStart);inviteRangeEnd=new Date(inviteAppliedEnd);const base=inviteRangeStart||new Date();inviteCalendarMonth=new Date(base.getFullYear(),base.getMonth(),1);const p=document.getElementById('inviteDateRangePopup');if(p){if(p.parentElement!==document.body)document.body.appendChild(p);p.hidden=false;}renderInviteDateCalendar();}
+function closeInviteDateRange(){const p=document.getElementById('inviteDateRangePopup');if(p)p.hidden=true;}
+function clearInviteDateRange(){inviteRangeStart=null;inviteRangeEnd=null;renderInviteDateCalendar();}
+function changeInviteDateMonth(n){inviteCalendarMonth=new Date(inviteCalendarMonth.getFullYear(),inviteCalendarMonth.getMonth()+n,1);renderInviteDateCalendar();}
+function renderInviteDateCalendar(){const title=document.getElementById('inviteDateMonthTitle'),grid=document.getElementById('inviteDateCalendar'),preview=document.getElementById('inviteDateRangePreview');if(!grid)return;title.textContent=inviteCalendarMonth.toLocaleDateString('en-US',{month:'short',year:'numeric'}).toUpperCase();preview.textContent=(inviteRangeStart?inviteDateFmt(inviteRangeStart):'MM/DD')+' - '+(inviteRangeEnd?inviteDateFmt(inviteRangeEnd):'MM/DD');const y=inviteCalendarMonth.getFullYear(),m=inviteCalendarMonth.getMonth(),first=new Date(y,m,1),offset=first.getDay(),start=new Date(y,m,1-offset);let h='';for(let i=0;i<42;i++){const date=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),sameMonth=date.getMonth()===m,key=date.toDateString(),sel=(inviteRangeStart&&key===inviteRangeStart.toDateString())||(inviteRangeEnd&&key===inviteRangeEnd.toDateString()),between=inviteRangeStart&&inviteRangeEnd&&date>inviteRangeStart&&date<inviteRangeEnd;h+='<button type="button" class="'+(!sameMonth?'muted ':'')+(sel?'selected':between?'in-range':'')+'" onclick="selectInviteRangeDate('+date.getFullYear()+','+date.getMonth()+','+date.getDate()+')">'+date.getDate()+'</button>';}grid.innerHTML=h;}
+function selectInviteRangeDate(y,m,d){const date=new Date(y,m,d);if(date.getMonth()!==inviteCalendarMonth.getMonth())inviteCalendarMonth=new Date(y,m,1);if(!inviteRangeStart||inviteRangeEnd){inviteRangeStart=date;inviteRangeEnd=null;}else{inviteRangeEnd=date;if(inviteRangeEnd<inviteRangeStart){const swap=inviteRangeStart;inviteRangeStart=inviteRangeEnd;inviteRangeEnd=swap;}}renderInviteDateCalendar();}
+function applyInviteDateRange(){if(!inviteRangeStart||!inviteRangeEnd){toast('শুরু ও শেষের তারিখ নির্বাচন করুন');return;}inviteAppliedStart=new Date(inviteRangeStart);inviteAppliedEnd=new Date(inviteRangeEnd);const label=inviteDateFmt(inviteRangeStart)+' - '+inviteDateFmt(inviteRangeEnd);if(inviteDateTarget==='records'){const el=document.getElementById('inviteRecordRangeText');if(el)el.textContent=label;loadInviteRecords();}else{const el=document.getElementById('inviteListRangeText');if(el)el.textContent=label;loadInviteList();}closeInviteDateRange();}
+function setInviteToday(){const n=new Date();inviteAppliedStart=new Date(n.getFullYear(),n.getMonth(),n.getDate());inviteAppliedEnd=new Date(n.getFullYear(),n.getMonth(),n.getDate());const el=document.getElementById('inviteListRangeText');if(el)el.textContent=inviteDateFmt(n)+' - '+inviteDateFmt(n);loadInviteList();}
+function inviteQueryParams(){return '&start='+(inviteAppliedStart?inviteDateIso(inviteAppliedStart):'')+'&end='+(inviteAppliedEnd?inviteDateIso(inviteAppliedEnd):'');}
+function inviteMaskUsername(value){const s=String(value||'');if(s.length<=3)return s;return s.slice(0,2)+'*'.repeat(Math.max(0,s.length-3))+s.slice(-1);}
+async function loadInviteRecords(){const host=document.getElementById('inviteRecordRows');if(!host)return;host.innerHTML='<b>লোড হচ্ছে...</b>';try{const type=document.getElementById('inviteRecordType').value,d=await api('/referral/records?type='+encodeURIComponent(type)+inviteQueryParams()),rows=d.rows||[];host.classList.toggle('invite-no-data',!rows.length);host.innerHTML=rows.length?rows.map(r=>{const stamp=String(r.created_at||'');const datePart=stamp.slice(0,10).replace(/-/g,'/');const timePart=stamp.length>=19?stamp.slice(11,19):'';return '<div class="invite-record-row"><span>'+esc(datePart+' '+timePart)+'</span><span>'+esc(inviteMaskUsername(r.username))+'</span><b>'+Number(r.amount||0).toFixed(2)+'</b></div>';}).join(''):'<div class="invite-record-empty"><svg viewBox="0 0 180 180" aria-hidden="true"><g fill="none" stroke="#1495dc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M36 91l18-30h72l18 30v54H36z"/><path d="M36 91h34q2 15 20 15t20-15h34M36 112h54q18 0 18-18M90 106v10"/><path d="M82 55c-15-13 1-30 12-19 8 8-3 15-9 22-7 8-3 17 8 19 9 2 17-5 15-14"/><path d="M97 42l37-24-11 40-10-12-10 5z"/><path d="M118 42l16-24M123 58l11-40"/></g><g fill="#1495dc"><path d="M20 54l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM153 75l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM62 16l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM31 27a3 3 0 1 0 0 .1M151 12a4 4 0 1 0 0 .1M18 88a3 3 0 1 0 0 .1"/></g></svg><b>No data</b></div>';const total=document.getElementById('inviteRecordTotal');if(total)total.textContent=Number(d.total||0).toFixed(2);}catch(e){host.textContent=e.message||'তথ্য লোড করা যায়নি';}}
+async function loadInviteList(){const host=document.getElementById('inviteListRows');if(!host)return;host.innerHTML='<b>লোড হচ্ছে...</b>';try{const status=document.getElementById('inviteStatusFilter').value,d=await api('/referral/invited?status='+encodeURIComponent(status)+inviteQueryParams()),rows=d.rows||[];host.innerHTML=rows.length?rows.map(r=>'<div class="invite-invited-row"><span>'+esc(inviteMaskUsername(r.username))+'</span><b>'+(Number(r.reward_paid)?'Qualified':'Not Qualified')+'</b><small>'+esc(r.created_at||'')+'</small></div>').join(''):'<span>✉</span><b>No data</b>';const month=document.querySelector('.invite-invited-summary>div:last-child strong');if(month)month.textContent=String(d.currentMonth||0);}catch(e){host.textContent=e.message;}}
 
+function inviteTab(tab){document.querySelectorAll('[data-invite-panel]').forEach(x=>x.classList.toggle('active',x.dataset.invitePanel===tab));document.querySelectorAll('[data-invite-tab]').forEach(x=>x.classList.toggle('active',x.dataset.inviteTab===tab));if(tab==='records')loadInviteRecords();if(tab==='invited')loadInviteList();}
+async function copyInviteLink(){const link=window.tk777InviteLink||'';if(!link)return;try{await navigator.clipboard.writeText(link);toast('Invite Link কপি হয়েছে');}catch{const t=document.createElement('textarea');t.value=link;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();toast('Invite Link কপি হয়েছে');}}
+function shareInvite(target){const link=window.tk777InviteLink||'',msg=encodeURIComponent('Join TK777 using my invite link: '+link),urls={facebook:'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(link),x:'https://twitter.com/intent/tweet?text='+msg,telegram:'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Join TK777'),whatsapp:'https://wa.me/?text='+msg};if(target==='share'&&navigator.share){navigator.share({title:'TK777 Invite',text:'Join TK777',url:link}).catch(()=>{});return;}if(target==='share'){copyInviteLink();return;}if(urls[target])window.open(urls[target],'_blank','noopener');}
+function calculateInviteIncome(){const d=window.tk777InviteData||{},n=Math.max(1,Math.min(1000,Number(document.getElementById('inviteCalcCount')?.value||1))),o=document.getElementById('inviteCalcResult'),label=document.getElementById('inviteCalcCountLabel');if(o)o.textContent='৳ '+(n*Number(d.bonus||108)).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});if(label)label.textContent=n.toLocaleString('en-US');}
 async function claimReferralMilestone(milestone){
   try{
     const result=await api('/referral/claim',{milestone});
@@ -894,25 +1529,31 @@ async function claimReferralMilestone(milestone){
 }
 
 async function myAccountPage(){
-  shell('<div class="page member-subpage my-account-page"><div class="member-subpage-heading"><button onclick="page(\'member\')">‹</button><h2>My Account</h2></div><div class="account-profile-card"><span class="account-vip-badge" id="accountVipBadge">VIP LEVEL —</span><button class="account-avatar-button" onclick="toggleAvatarPicker()" aria-label="প্রোফাইল ছবি পরিবর্তন">'+avatarImage(selectedAvatar(),'account-large-avatar').replace('<img ','<img id="accountProfileAvatar" ')+'</button><h2 id="accountDisplayName">লোড হচ্ছে...</h2><p class="account-user-phone" id="accountPhone">ইউজার নাম: —</p><p id="accountGmail">Gmail: ***</p><div class="account-turnover"><span>মোট গেম খেলেছেন</span><b id="accountTurnover">—</b></div><div class="account-vip-progress"><div><span id="accountNextLevel">পরবর্তী VIP Level</span><b id="accountProgressText">—</b></div><div class="account-progress-track"><i id="accountProgressBar"></i></div></div></div><button class="secondary" onclick="page(\'member\')">Member Center</button></div>');
+  shell('<div class="page member-subpage my-account-page"><div class="member-subpage-heading"><button onclick="page(\'member\')">‹</button><h2>My Account</h2></div><div class="account-profile-card"><button class="account-avatar-button" onclick="toggleAvatarPicker()" aria-label="প্রোফাইল ছবি পরিবর্তন">'+avatarImage(selectedAvatar(),'account-large-avatar').replace('<img ','<img id="accountProfileAvatar" ')+'</button><h2 id="accountDisplayName">লোড হচ্ছে...</h2><p class="account-user-phone" id="accountPhone">ইউজার নাম: —</p><p id="accountGmail">Gmail: ***</p></div><button class="secondary" onclick="page(\'member\')">Member Center</button></div>');
   const profile=await loadAccountProfile();
   if(!profile){const n=document.getElementById('accountDisplayName');if(n)n.textContent='প্রোফাইল লোড করা যায়নি';return;}
   const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
   set('accountDisplayName',profile.display_name||'নাম সেট করা হয়নি');
   set('accountPhone','ইউজার নাম: '+(profile.phone||''));
   set('accountGmail','Gmail: '+(profile.gmail_masked||'***'));
-  set('accountTurnover',Number(profile.turnover||0).toLocaleString('en-US')+' টাকা');
-  set('accountVipBadge','VIP LEVEL '+Number(profile.vip_level||0));
-  const level=Number(profile.vip_level||0),turnover=Number(profile.turnover||0);
-  set('accountNextLevel','পরবর্তী VIP Level '+(level+1));
-  set('accountProgressText',Math.floor(turnover%2000).toLocaleString('en-US')+' / 2,000');
-  const bar=document.getElementById('accountProgressBar');if(bar)bar.style.width=Math.min(100,(turnover%2000)/20)+'%';
 }
 
-async function securityCenterPage(){if(!me)return showAuth();shell('<div class="page member-subpage"><div class="member-subpage-heading"><button onclick="page(\'member\')">‹</button><h2>Security Center</h2></div><div class="card"><h3>নিজের নাম সেট করুন</h3><p class="muted">নাম একবার সেভ করলে নিজে আর পরিবর্তন করতে পারবেন না।</p><input id="securityDisplayName" class="field" maxlength="60" placeholder="আপনার নাম"><button id="saveSecurityName" class="primary" onclick="saveSecurityProfile(\'name\')">নাম সেভ করুন</button><small id="securityNameMsg" class="muted"></small></div><div class="card"><h3>লগইন পাসওয়ার্ড পরিবর্তন</h3><input id="securityOldPassword" class="field" type="password" placeholder="পুরোনো পাসওয়ার্ড"><input id="securityNewPassword" class="field" type="password" minlength="6" maxlength="128" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"><input id="securityConfirmPassword" class="field" type="password" minlength="6" maxlength="128" placeholder="নতুন পাসওয়ার্ড আবার লিখুন"><button class="primary" onclick="changeLoginPassword()">পাসওয়ার্ড পরিবর্তন</button><small id="securityPasswordMsg" class="muted"></small></div><div class="card"><h3>উইথড্র পাসওয়ার্ড পরিবর্তন</h3><p class="muted">বর্তমান ৬ সংখ্যার পাসওয়ার্ড দিয়ে যাচাই করতে হবে।</p><input id="securityOldWithdrawPassword" class="field" type="password" inputmode="numeric" maxlength="6" placeholder="বর্তমান উইথড্র পাসওয়ার্ড"><input id="securityNewWithdrawPassword" class="field" type="password" inputmode="numeric" maxlength="6" placeholder="নতুন ৬ সংখ্যার পাসওয়ার্ড"><input id="securityConfirmWithdrawPassword" class="field" type="password" inputmode="numeric" maxlength="6" placeholder="নতুন পাসওয়ার্ড আবার লিখুন"><button class="primary" onclick="changeWithdrawPassword()">উইথড্র পাসওয়ার্ড পরিবর্তন</button><small id="securityWithdrawMsg" class="muted"></small></div><div class="card"><h3>যোগাযোগের তথ্য</h3><p class="muted">তিনটি তথ্য একবার সেভ করলে আর পরিবর্তন করা যাবে না।</p><label>WhatsApp নম্বর</label><input id="securityWhatsapp" class="field" type="tel" maxlength="20" placeholder="WhatsApp নম্বর"><label>Facebook লিংক</label><input id="securityFacebook" class="field" type="url" maxlength="250" placeholder="https://facebook.com/..."><label>Gmail</label><input id="securityGmail" class="field" type="email" maxlength="254" placeholder="আপনার Gmail"><button id="saveSecurityContacts" class="primary" onclick="saveSecurityProfile(\'contacts\')">তথ্য সেভ করুন</button><small id="securityContactMsg" class="muted"></small></div><button class="secondary" onclick="page(\'member\')">Member Center</button></div>');try{const d=await api('/security/profile'),f=d.profile||{},n=document.getElementById('securityDisplayName');if(f.display_name){n.value=f.display_name;n.readOnly=true;document.getElementById('saveSecurityName').remove();document.getElementById('securityNameMsg').textContent='নাম সেভ হয়েছে।';}if(d.contactsSaved){document.getElementById('securityWhatsapp').value=f.whatsapp_number||'';document.getElementById('securityFacebook').value=f.facebook_url||'';document.getElementById('securityGmail').value=f.gmail_masked||'';for(const id of ['securityWhatsapp','securityFacebook','securityGmail'])document.getElementById(id).readOnly=true;document.getElementById('saveSecurityContacts').remove();document.getElementById('securityContactMsg').textContent='তথ্য সেভ হয়েছে। আর পরিবর্তন করা যাবে না।';}}catch(e){document.getElementById('securityContactMsg').textContent=e.message;}}
+async function vipLevelPage(){
+  if(!me)return showAuth();
+  shell('<div class="page member-subpage vip-page"><div class="member-subpage-heading"><button onclick="page(\'member\')">‹</button><h2>VIP Level</h2></div><div class="account-profile-card vip-current-profile"><span class="account-vip-badge" id="vipPageCurrentBadge">VIP LEVEL —</span><div class="vip-current-caption">আপনার বর্তমান VIP লেভেল</div></div><div id="vipMemberPanel" class="vip-member-panel"><div class="vip-panel-loading">VIP তথ্য লোড হচ্ছে...</div></div><button class="secondary" onclick="page(\'member\')">Member Center</button></div>');
+  const profile=await loadAccountProfile();
+  if(!profile){const panel=document.getElementById('vipMemberPanel');if(panel)panel.innerHTML='<div class="card">VIP তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।</div>';return;}
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;},money=n=>'৳ '+Number(n||0).toLocaleString('en-US');
+  set('vipPageCurrentBadge','VIP LEVEL '+Number(profile.vip_level||0));
+  const tiers=Array.isArray(profile.vip_tiers)?profile.vip_tiers:[],current=Number(profile.vip_level||0),dep=Number(profile.monthly_deposit||0),bet=Number(profile.monthly_turnover||0),next=profile.next_vip,progress=(value,target)=>target>0?Math.min(100,value/target*100):0,panel=document.getElementById('vipMemberPanel');
+  if(!panel)return;
+  const nextHtml=next?'<div class="vip-next-card"><div class="vip-next-head"><b>পরবর্তী ধাপ · VIP '+next.level+' '+esc(next.name)+'</b><span>এই মাসের অগ্রগতি</span></div><div class="vip-progress-row"><div><span>Deposit</span><b>'+money(dep)+' / '+money(next.deposit)+'</b></div><div class="vip-progress-track"><i style="width:'+progress(dep,next.deposit)+'%"></i></div></div>'+(Number(next.turnover)>0?'<div class="vip-progress-row"><div><span>Turnover</span><b>'+money(bet)+' / '+money(next.turnover)+'</b></div><div class="vip-progress-track"><i style="width:'+progress(bet,next.turnover)+'%"></i></div></div>':'<div class="vip-progress-row"><div><span>Turnover</span><b>অ্যাডমিন শর্ত সেট করেননি</b></div></div>')+'</div>':'<div class="vip-next-card"><b>সর্বোচ্চ VIP Level অর্জন করেছেন</b></div>';
+  panel.innerHTML='<div class="vip-month-summary"><div><small>এই মাসের Deposit</small><b>'+money(dep)+'</b></div><div><small>এই মাসের Turnover</small><b>'+money(bet)+'</b></div></div>'+nextHtml+'<h3 class="vip-level-title">VIP LEVELS</h3><div class="vip-level-list">'+tiers.map(t=>'<div class="vip-level-card '+(Number(t.level)===current?'is-current':Number(t.level)<current?'is-passed':'')+'"><div class="vip-level-emblem">♛</div><div class="vip-level-info"><b>VIP '+t.level+' · '+esc(t.name)+'</b><small>Deposit '+money(t.deposit)+' · Turnover '+money(t.turnover)+'</small></div><span class="vip-level-status">'+(Number(t.level)===current?'CURRENT':Number(t.level)<current?'UNLOCKED':'LOCKED')+'</span></div>').join('')+'</div><p class="vip-month-note">VIP লেভেল প্রতি মাসের Deposit ও Game Turnover অনুযায়ী স্বয়ংক্রিয়ভাবে নির্ধারিত হয়।</p>';
+}
+async function securityCenterPage(){if(!me)return showAuth();shell('<div class="page member-subpage"><div class="member-subpage-heading"><button onclick="page(\'member\')">‹</button><h2>Security Center</h2></div><div class="card"><h3>নিজের নাম সেট করুন</h3><p class="muted">নাম একবার সেভ করলে নিজে আর পরিবর্তন করতে পারবেন না।</p><input id="securityDisplayName" class="field" maxlength="60" placeholder="আপনার নাম"><button id="saveSecurityName" class="primary" onclick="saveSecurityProfile(\'name\')">নাম সেভ করুন</button><small id="securityNameMsg" class="muted"></small></div><div class="card"><h3>লগইন পাসওয়ার্ড পরিবর্তন</h3><input id="securityOldPassword" class="field" type="password" placeholder="পুরোনো পাসওয়ার্ড"><input id="securityNewPassword" class="field" type="password" minlength="6" maxlength="128" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"><input id="securityConfirmPassword" class="field" type="password" minlength="6" maxlength="128" placeholder="নতুন পাসওয়ার্ড আবার লিখুন"><button class="primary" onclick="changeLoginPassword()">পাসওয়ার্ড পরিবর্তন</button><small id="securityPasswordMsg" class="muted"></small></div><div class="card"><h3>উইথড্র পাসওয়ার্ড পরিবর্তন</h3><p class="muted">বর্তমান উইথড্র পাসওয়ার্ড দিয়ে যাচাই করতে হবে।</p><input id="securityOldWithdrawPassword" class="field" type="password" inputmode="numeric" maxlength="50" placeholder="বর্তমান উইথড্র পাসওয়ার্ড"><input id="securityNewWithdrawPassword" class="field" type="password" inputmode="numeric" maxlength="50" placeholder="নিম্ন ৬ টি পাসওয়ার্ড দিন"><input id="securityConfirmWithdrawPassword" class="field" type="password" inputmode="numeric" maxlength="50" placeholder="পাসওয়ার্ড আবার লিখুন"><button class="primary" onclick="changeWithdrawPassword()">উইথড্র পাসওয়ার্ড পরিবর্তন</button><small id="securityWithdrawMsg" class="muted"></small></div><div class="card"><h3>যোগাযোগের তথ্য</h3><p class="muted">তিনটি তথ্য একবার সেভ করলে আর পরিবর্তন করা যাবে না।</p><label>WhatsApp নম্বর</label><input id="securityWhatsapp" class="field" type="tel" maxlength="20" placeholder="WhatsApp নম্বর"><label>Facebook লিংক</label><input id="securityFacebook" class="field" type="url" maxlength="250" placeholder="https://facebook.com/..."><label>Gmail</label><input id="securityGmail" class="field" type="email" maxlength="254" placeholder="আপনার Gmail"><button id="saveSecurityContacts" class="primary" onclick="saveSecurityProfile(\'contacts\')">তথ্য সেভ করুন</button><small id="securityContactMsg" class="muted"></small></div><button class="secondary" onclick="page(\'member\')">Member Center</button></div>');try{const d=await api('/security/profile'),f=d.profile||{},n=document.getElementById('securityDisplayName');if(f.display_name){n.value=f.display_name;n.readOnly=true;document.getElementById('saveSecurityName').remove();document.getElementById('securityNameMsg').textContent='নাম সেভ হয়েছে।';}if(d.contactsSaved){document.getElementById('securityWhatsapp').value=f.whatsapp_number||'';document.getElementById('securityFacebook').value=f.facebook_url||'';document.getElementById('securityGmail').value=f.gmail_masked||'';for(const id of ['securityWhatsapp','securityFacebook','securityGmail'])document.getElementById(id).readOnly=true;document.getElementById('saveSecurityContacts').remove();document.getElementById('securityContactMsg').textContent='তথ্য সেভ হয়েছে। আর পরিবর্তন করা যাবে না।';}}catch(e){document.getElementById('securityContactMsg').textContent=e.message;}}
 async function saveSecurityProfile(kind){const n=document.getElementById('securityDisplayName'),nm=document.getElementById('securityNameMsg'),cm=document.getElementById('securityContactMsg');let body={};if(kind==='name'){body.displayName=String(n.value||'').trim();if(body.displayName.length<2){nm.textContent='কমপক্ষে ২ অক্ষরের নাম লিখুন।';return;}}else{body.whatsapp=document.getElementById('securityWhatsapp').value.trim();body.facebook=document.getElementById('securityFacebook').value.trim();body.gmail=document.getElementById('securityGmail').value.trim();if(!body.whatsapp||!body.facebook||!body.gmail){cm.textContent='WhatsApp, Facebook লিংক ও Gmail—তিনটিই পূরণ করুন।';return;}}try{const d=await api('/security/profile',body);if(kind==='name'){n.value=d.profile.display_name;n.readOnly=true;document.getElementById('saveSecurityName').remove();nm.textContent='নাম সেভ হয়েছে।';}else{document.getElementById('securityWhatsapp').readOnly=true;document.getElementById('securityFacebook').readOnly=true;const g=document.getElementById('securityGmail');g.value=d.profile.gmail_masked||('***'+body.gmail.slice(-3));g.readOnly=true;document.getElementById('saveSecurityContacts').remove();cm.textContent='তথ্য সেভ হয়েছে। আর পরিবর্তন করা যাবে না।';}}catch(e){(kind==='name'?nm:cm).textContent=e.message;}}
 async function changeLoginPassword(){const msg=document.getElementById('securityPasswordMsg'),oldPassword=document.getElementById('securityOldPassword').value,newPassword=document.getElementById('securityNewPassword').value,confirmPassword=document.getElementById('securityConfirmPassword').value;if(!oldPassword||newPassword.length<6||newPassword.length>128){msg.textContent='পুরোনো পাসওয়ার্ড দিন এবং নতুন পাসওয়ার্ড ৬–১২৮ অক্ষরের করুন।';return;}if(newPassword!==confirmPassword){msg.textContent='নতুন পাসওয়ার্ড দুটি মিলছে না।';return;}try{const d=await api('/security/password',{oldPassword,newPassword});msg.textContent=d.message;document.getElementById('securityOldPassword').value='';document.getElementById('securityNewPassword').value='';document.getElementById('securityConfirmPassword').value='';}catch(e){msg.textContent=e.message;}}
-async function changeWithdrawPassword(){const msg=document.getElementById('securityWithdrawMsg'),oldPassword=document.getElementById('securityOldWithdrawPassword').value,newPassword=document.getElementById('securityNewWithdrawPassword').value,confirmPassword=document.getElementById('securityConfirmWithdrawPassword').value;if(!/^[0-9]{6}$/.test(oldPassword)||!/^[0-9]{6}$/.test(newPassword)){msg.textContent='বর্তমান ও নতুন—দুটিই ৬ সংখ্যার হতে হবে।';return;}if(newPassword!==confirmPassword){msg.textContent='নতুন উইথড্র পাসওয়ার্ড দুটি মিলছে না।';return;}try{const d=await api('/security/withdraw-password',{oldPassword,newPassword});msg.textContent=d.message;document.getElementById('securityOldWithdrawPassword').value='';document.getElementById('securityNewWithdrawPassword').value='';document.getElementById('securityConfirmWithdrawPassword').value='';}catch(e){msg.textContent=e.message;}}
+async function changeWithdrawPassword(){const msg=document.getElementById('securityWithdrawMsg'),oldPassword=document.getElementById('securityOldWithdrawPassword').value,newPassword=document.getElementById('securityNewWithdrawPassword').value,confirmPassword=document.getElementById('securityConfirmWithdrawPassword').value;if(!/^[0-9]{6,50}$/.test(oldPassword)||!/^[0-9]{6,50}$/.test(newPassword)){msg.textContent='নিম্ন ৬ টি পাসওয়ার্ড দিন।';return;}if(newPassword!==confirmPassword){msg.textContent='নতুন উইথড্র পাসওয়ার্ড দুটি মিলছে না।';return;}try{const d=await api('/security/withdraw-password',{oldPassword,newPassword});msg.textContent=d.message;document.getElementById('securityOldWithdrawPassword').value='';document.getElementById('securityNewWithdrawPassword').value='';document.getElementById('securityConfirmWithdrawPassword').value='';}catch(e){msg.textContent=e.message;}}
 async function rebatePage(){
  if(!me)return showAuth();
  shell('<div class="page member-subpage rebate-page"><div class="member-subpage-heading"><button onclick="page(\'member\')" aria-label="Back">‹</button><h2>Rebate</h2></div><div class="rebate-hero"><div class="rebate-hero-label">আপনার জমা রিবেট</div><div class="rebate-amount" id="rebatePending">৳0.00</div><div class="rebate-hero-note">প্রতি ১,০০০ টাকা বেটে ১০ টাকা রিবেট</div><button class="rebate-claim-btn" id="rebateClaimBtn" onclick="claimRebate()">রিবেট ক্লেইম করুন</button></div><div class="rebate-stats"><div><small>মোট রিবেট অর্জন</small><b id="rebateEarned">৳0.00</b></div><div><small>আগে ক্লেইম করেছেন</small><b id="rebateClaimed">৳0.00</b></div></div><div class="rebate-info"><b>রিবেট কীভাবে হিসাব হবে?</b><p>আপনার প্রতিটি গেমের বেটের ১% হিসেবে রিবেট হিসাব হবে—প্রতি ১,০০০ টাকায় ১০ টাকা। ১ টাকা বেট করলেও ১ পয়সা রিবেট জমা হবে। জমা রিবেট নিজেই ক্লেইম করতে পারবেন।</p></div><button class="secondary" onclick="page(\'member\')">Member Center</button></div>');
@@ -931,10 +1572,72 @@ async function claimRebate(){
 async function loadUnreadMessages(){const badge=document.getElementById('internalMessageBadge');if(!badge||!me)return;try{const d=await api('/messages'),n=Number(d.unread||0);badge.textContent=n>99?'99+':String(n);badge.hidden=n===0;}catch(e){}}
 async function internalMessagesPage(){
  if(!me)return showAuth();
- shell('<div class="page member-subpage internal-messages-page"><div class="member-subpage-heading"><button onclick="page(\'member\')" aria-label="Back">‹</button><h2>Internal Message</h2></div><div id="internalMessageList" class="internal-message-list"><div class="card">মেসেজ লোড হচ্ছে...</div></div><button class="secondary" onclick="page(\'member\')">Member Center</button></div>');
+ shell('<div class="page member-subpage internal-messages-page"><div class="member-subpage-heading"><button onclick="page(\'member\')" aria-label="Back">‹</button><h2>Internal Message</h2></div><div id="internalMessageList" class="internal-message-list"><div class="card">মেসেজ লোড হচ্ছে...</div></div></div>');
  const box=document.getElementById('internalMessageList');
  try{const d=await api('/messages'),rows=d.messages||[];box.innerHTML=rows.map(m=>'<article class="internal-message-card '+(m.read_at?'is-read':'is-unread')+'"><div class="internal-message-heading"><b>'+esc(m.title)+'</b><small>'+esc(m.created_at||'')+'</small></div><p>'+esc(m.body)+'</p></article>').join('')||'<div class="card internal-message-empty">এখনো কোনো মেসেজ আসেনি।</div>';await api('/messages/read',{read:true});const badge=document.getElementById('internalMessageBadge');if(badge)badge.hidden=true;}
  catch(e){box.innerHTML='<div class="card">'+esc(e.message)+'</div>';}
+}
+
+let supportChatPollTimer=null,activeSupportChatId='';
+function stopSupportChatPolling(){if(supportChatPollTimer){clearInterval(supportChatPollTimer);supportChatPollTimer=null;}}
+const supportIssueOptions=()=>['লগইন সমস্যা','ডিপোজিট সমস্যা','উইথড্র সমস্যা','গেম সংক্রান্ত সমস্যা','ব্যালেন্স সমস্যা','অ্যাকাউন্ট সমস্যা','অন্যান্য'];
+async function servicePage(){if(!me)return showAuth();stopSupportChatPolling();const saved=localStorage.getItem('tk777_support_chat_id')||'';shell('<div class="page member-subpage support-start-page"><div class="member-subpage-heading"><button onclick="page(\'member\')">‹</button><h2>Customer Service</h2></div><div class="support-welcome-card"><div class="support-avatar">✦</div><h3>TK777 Customer Care</h3><p>আপনার সমস্যাটি জানান। আমাদের সাপোর্ট টিম আপনাকে সাহায্য করবে।</p></div><form class="card support-start-form" onsubmit="createSupportChat(event)"><label for="supportUsername">আপনার ইউজার নাম</label><input class="field" id="supportUsername" value="'+esc(me.username||'')+'" placeholder="আপনার ইউজার নাম লিখুন" required maxlength="40"><label for="supportIssue">সমস্যার ধরন নির্বাচন করুন</label><select class="field" id="supportIssue" required><option value="">সমস্যা নির্বাচন করুন</option>'+supportIssueOptions().map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select><button class="primary support-confirm-button" type="submit">Confirm & Open Inbox</button></form>'+(saved?'<button class="secondary support-resume-button" onclick="openSupportChat(\''+esc(saved)+'\')">আগের কথোপকথন খুলুন</button>':'')+'<p class="support-small-note">আপনার মেসেজ ও রিপ্লাই এই ইনবক্সে সংরক্ষিত থাকবে।</p></div>');}
+async function createSupportChat(e){e.preventDefault();const username=String(document.getElementById('supportUsername')?.value||'').trim(),category=String(document.getElementById('supportIssue')?.value||'');if(username!==String(me?.username||''))return toast('আপনার অ্যাকাউন্টের সঠিক ইউজার নাম লিখুন');if(!supportIssueOptions().includes(category))return toast('সমস্যার ধরন নির্বাচন করুন');const b=document.querySelector('.support-confirm-button');if(b){b.disabled=true;b.textContent='Opening Inbox…';}try{const d=await api('/support/threads',{username,category});localStorage.setItem('tk777_support_chat_id',d.thread.id);await openSupportChat(d.thread.id);}catch(err){toast(err.message||'ইনবক্স খোলা যায়নি');if(b){b.disabled=false;b.textContent='Confirm & Open Inbox';}}}
+async function openSupportChat(id){if(!me)return showAuth();stopSupportChatPolling();activeSupportChatId=String(id||'');shell('<div class="page support-chat-page"><div class="support-chat-header"><button type="button" aria-label="Back" onclick="page(\'service\')">‹</button><span class="support-avatar support-chat-profile" role="img" aria-label="Customer Care profile">👩🏻‍💼</span><div><b>TK777 Customer Care</b><small>Chat ID: '+esc(activeSupportChatId)+'</small></div><span class="support-online-dot"></span></div><div class="support-chat-topic" id="supportChatTopic">লোড হচ্ছে…</div><div class="support-chat-messages" id="supportChatMessages">লোড হচ্ছে…</div><form class="support-chat-compose" onsubmit="sendSupportMessage(event)"><input id="supportMessageInput" autocomplete="off" maxlength="2000" placeholder="আপনার মেসেজ লিখুন…" required><button type="submit">➤</button></form></div>');await loadSupportChat();supportChatPollTimer=setInterval(()=>loadSupportChat(true),3000);}
+async function loadSupportChat(silent=false){const id=activeSupportChatId,box=document.getElementById('supportChatMessages');if(!id||!box)return;try{const d=await api('/support/threads/'+encodeURIComponent(id)),rows=d.messages||[],bottom=box.scrollHeight-box.scrollTop-box.clientHeight<100;const topic=document.getElementById('supportChatTopic');if(topic)topic.textContent=(d.thread?.category||'Customer Service')+' · '+(d.thread?.status==='closed'?'Closed':'Support is here to help');box.innerHTML=rows.map(m=>'<div class="support-message '+(m.sender_type==='user'?'support-message-mine':'support-message-admin')+'"><small>'+(m.sender_type==='user'?'You':'TK777 Support')+'</small><p>'+esc(m.body)+'</p><time>'+esc(m.created_at||'')+'</time></div>').join('')||'<div class="support-chat-empty">আপনার মেসেজ লিখে পাঠান।</div>';if(bottom||!silent)box.scrollTop=box.scrollHeight;}catch(e){if(!silent)box.textContent=e.message;else stopSupportChatPolling();}}
+async function sendSupportMessage(e){e.preventDefault();const input=document.getElementById('supportMessageInput'),body=String(input?.value||'').trim();if(!body||!activeSupportChatId)return;const b=document.querySelector('.support-chat-compose button');if(b)b.disabled=true;try{await api('/support/threads/'+encodeURIComponent(activeSupportChatId)+'/messages',{body});input.value='';await loadSupportChat();}catch(err){toast(err.message||'মেসেজ পাঠানো যায়নি');}finally{if(b)b.disabled=false;}}
+async function newPlayerRewardPage(){
+  if(!me)return showAuth();
+  isPlayingGame=false;
+  const playerName=esc(me.name||me.username||'Player');
+  const balance=Number(me.balance||0).toFixed(2);
+  const profileAvatar=avatarImage(selectedAvatar(),'tk999-bonus-avatar-img');
+  shell('<div class="tk999-bonus-page"><header class="tk999-bonus-head"><button type="button" onclick="home()" aria-label="Back">‹</button><b>Bonus</b><span class="tk999-bonus-ticket">▣</span></header><section class="tk999-bonus-profile"><div class="tk999-bonus-avatar-wrap">'+profileAvatar+'</div><div class="tk999-bonus-player"><b>'+playerName+'</b><strong>৳ '+balance+'</strong></div></section><div id="tkNewPlayerRewardCards" class="tk999-bonus-offers"><div class="tk-reward-loading">লোড হচ্ছে...</div></div></div>',{fullScreen:true});
+  await loadNewPlayerRewards();
+}
+let tkRewardExpiryTimer=null,tkRewardExpiresAt=0;
+function tkRewardCountdownText(){
+  const left=Math.max(0,Math.floor((tkRewardExpiresAt-Date.now())/1000));
+  const days=Math.floor(left/86400),hours=Math.floor((left%86400)/3600),minutes=Math.floor((left%3600)/60),seconds=left%60;
+  return left>0?(days+' Day '+String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')):'Expired';
+}
+function tkUpdateRewardCountdown(){
+  const text=tkRewardCountdownText(),expired=Date.now()>=tkRewardExpiresAt;
+  document.querySelectorAll('.tk999-bonus-ready').forEach(el=>el.textContent=text);
+  document.querySelectorAll('.tk999-bonus-action button').forEach(btn=>{btn.disabled=expired;if(expired)btn.textContent='Expired';});
+  if(expired&&tkRewardExpiryTimer){clearInterval(tkRewardExpiryTimer);tkRewardExpiryTimer=null;}
+}
+function renderNewPlayerRewardCards(claimed=[],expiresAt=0,config=null){
+  const host=document.getElementById('tkNewPlayerRewardCards');if(!host)return;
+  if(tkRewardExpiryTimer){clearInterval(tkRewardExpiryTimer);tkRewardExpiryTimer=null;}
+  tkRewardExpiresAt=Number(expiresAt||0)*1000;
+  const defaults=[
+    {key:'welcome-2',amount:2,name:'নতুন সদস্যদের জন্য স্বাগত বোনাস',voucher:'WELCOME BONUS',voucherName:'Welcome Gift',description:'নতুন প্লেয়ার বোনাস',tone:'sky',enabled:true},
+    {key:'vip-5',amount:5,name:'VIP সদস্যদের বিশেষ পুরস্কার',voucher:'REWARD VOUCHER',voucherName:'VIP Bonus',description:'VIP Privilege Bonus',tone:'rose',enabled:true},
+    {key:'special-7',amount:7,name:'TK777-এর বিশেষ উপহার',voucher:'REWARD VOUCHER',voucherName:'Special Gift',description:'Special Gift Bonus',tone:'lime',enabled:true}
+  ];
+  const cards=defaults.map(def=>({...def,...((config?.cards||[]).find(x=>x.key===def.key)||{})}));
+  const available=cards.filter(card=>card.enabled!==false&&!claimed.includes(card.key));
+  if(!available.length){host.innerHTML='<div class="tk999-bonus-complete"><b>অভিনন্দন!</b><span>আপনার জন্য বর্তমানে কোনো বোনাস বাকি নেই।</span></div>';return;}
+  host.innerHTML=available.map(card=>'<article class="tk999-bonus-offer '+card.tone+'"><div class="tk999-bonus-voucher"><span>'+esc(card.voucher||'REWARD VOUCHER')+'</span><b>'+esc(card.voucherName||'Bonus Voucher')+'</b><small>৳ '+Number(card.amount||0).toFixed(2)+'</small></div><div class="tk999-bonus-detail"><b>'+esc(card.name||'Bonus')+'</b><span>Reward : ৳ '+Number(card.amount||0).toFixed(2)+'</span><small>'+esc(card.description||'Description')+' ⓘ</small></div><div class="tk999-bonus-action"><span>Due Date</span><b class="tk999-bonus-ready">-- Day --:--:--</b><button type="button" onclick="claimNewPlayerReward(\''+card.key+'\')">Claim</button></div></article>').join('');
+  if(tkRewardExpiresAt){tkUpdateRewardCountdown();tkRewardExpiryTimer=setInterval(tkUpdateRewardCountdown,1000);}
+  else{document.querySelectorAll('.tk999-bonus-ready').forEach(el=>el.textContent='সময় নেই');document.querySelectorAll('.tk999-bonus-action button').forEach(btn=>{btn.disabled=true;btn.textContent='Unavailable';});}
+}
+async function loadNewPlayerRewards(){
+  const host=document.getElementById('tkNewPlayerRewardCards');if(!host)return;
+  try{const data=await api('/new-player-reward');renderNewPlayerRewardCards(data.claimed||[],data.expiresAt||0,data.config||null);}
+  catch(e){host.innerHTML='<div class="tk-reward-error">'+esc(e.message||'বোনাস লোড করা যায়নি')+'</div>';}
+}
+async function claimNewPlayerReward(cardKey){
+  const host=document.getElementById('tkNewPlayerRewardCards');if(!host)return;
+  const button=host.querySelector('button[onclick*="'+cardKey+'"]');if(button){button.disabled=true;button.textContent='...';}
+  try{
+    const data=await api('/new-player-reward/claim',{cardKey});
+    if(me)me.balance=Number(data.balance||me.balance||0);
+    const current=await api('/new-player-reward');
+    renderNewPlayerRewardCards(current.claimed||[],current.expiresAt||0,current.config||null);
+    toast('TK777 বোনাস ৳'+Number(data.amount||0)+' আপনার ব্যালেন্সে যোগ হয়েছে');
+  }catch(e){toast(e.message||'বোনাস ক্লেইম করা যায়নি');await loadNewPlayerRewards();}
 }
 
 async function promotionPage() {
@@ -961,7 +1664,7 @@ async function loadBankAccounts(){
   try{
     const d=await api('/bank-accounts'),items=Array.isArray(d.accounts)?d.accounts:[];
     const rows=items.map((x,i)=>'<div class="bank-account-saved"><span class="bank-account-index">'+(i+1)+'</span><div><b>'+esc(x.method)+'</b><strong>'+esc(x.number)+'</strong></div><span class="bank-account-lock">Saved</span></div>').join('');
-    const form=items.length<5?'<div class="bank-account-form"><h3>নতুন নম্বর যোগ করুন</h3><label for="bankAccountMethod">Payment Method</label><select id="bankAccountMethod" class="field"><option value="bKash">বিকাশ</option><option value="Nagad">নগদ</option><option value="Rocket">রকেট</option></select><label for="bankAccountNumber">Number</label><input id="bankAccountNumber" class="field" type="tel" inputmode="numeric" maxlength="11" placeholder="১১ সংখ্যার নম্বর"><button class="primary" type="button" onclick="saveBankAccount()">Save Number</button></div>':'<p class="bank-account-limit">সর্বোচ্চ ৫টি নম্বর সংরক্ষণ করা হয়েছে।</p>';
+    const form=items.length<5?'<div class="bank-account-form"><h3>নতুন নম্বর যোগ করুন</h3><label for="bankAccountMethod">Payment Method</label><select id="bankAccountMethod" class="field"><option value="bKash">বিকাশ</option><option value="Nagad">নগদ</option><option value="Rocket">রকেট</option></select><label for="bankAccountNumber">Number</label><input id="bankAccountNumber" class="field" type="tel" inputmode="numeric" maxlength="11" placeholder="১১ সংখ্যার নাম্বার বসান"><button class="primary" type="button" onclick="saveBankAccount()">Save Number</button></div>':'<div class="bank-account-limit-note">সর্বোচ্চ ৫টি নাম্বার যোগ করা যাবে। নতুন নাম্বার যোগ করতে হলে আগে একটি নাম্বার ডিলিট করুন।</div>';
     box.innerHTML='<div class="bank-account-count">সংরক্ষিত নম্বর: '+items.length+'/5</div>'+(rows||'<p class="muted">এখনো কোনো নম্বর যোগ করা হয়নি।</p>')+form;
   }catch(e){box.textContent=e.message||'তথ্য লোড করা যায়নি';}
 }
@@ -969,7 +1672,9 @@ async function saveBankAccount(){
   const method=document.getElementById('bankAccountMethod')?.value||'';
   const number=String(document.getElementById('bankAccountNumber')?.value||'').replace(/\D/g,'');
   if(!['bKash','Nagad','Rocket'].includes(method))return toast('পেমেন্ট পদ্ধতি নির্বাচন করুন');
-  if(!/^01[3-9]\d{8}$/.test(number))return toast('সঠিক ১১ সংখ্যার নম্বর দিন');
+  const count=Number(document.querySelector('.bank-account-count')?.textContent.match(/\d+/)?.[0]||0);
+  if(count>=5)return toast('সর্বোচ্চ ৫টি নাম্বার যোগ করা যাবে।');
+  if(!/^01[3-9]\d{8}$/.test(number))return toast('সঠিক ১১ সংখ্যার বাংলাদেশি নম্বর দিন');
   const button=document.querySelector('.bank-account-form .primary');if(button)button.disabled=true;
   try{await api('/bank-accounts',{method,number});toast('নম্বর সেভ হয়েছে');await loadBankAccounts();}
   catch(e){toast(e.message||'নম্বর সেভ করা যায়নি');if(button)button.disabled=false;}
@@ -988,9 +1693,12 @@ function page(name) {
   if (name === 'depositRecord') return depositRecordPage();
   if (name === 'history') return historyPage();
   if (name === 'account') return myAccountPage();
+  if (name === 'vip') return vipLevelPage();
   if (name === 'profitloss') return profitLossPage();
   if (name === 'messages') return internalMessagesPage();
+  if (name === 'service') return servicePage();
   if (name === 'rebate') return rebatePage();
+  if (name === 'reward') return newPlayerRewardPage();
   if (name === 'promotion') return promotionPage();
 
   const pages = {
@@ -1057,66 +1765,131 @@ function syncDemoAmountInput(){
     el.setAttribute('aria-pressed',selected?'true':'false');
   });
 }
-async function depositRecordPage(){
-  if(!me) return showAuth();
-  shell(`<div class="page member-subpage">
-    <div class="member-subpage-heading"><button onclick="page('member')">‹</button><h2>Deposit Record</h2></div>
-    <div id="memberDepositHistory" class="card">লোড হচ্ছে…</div>
-    <button class="secondary" onclick="page('member')">Member Center</button>
-  </div>`);
-  try {
-    const d=await api('/demo-deposits');
-    const box=document.getElementById('memberDepositHistory');
-    if(!box)return;
-    box.innerHTML=(d.requests||[]).map(x=>'<div class="history-row"><span>'+esc(x.method)+' · '+esc(depositText('currencyPrefix'))+Number(x.amount)+' '+esc(depositText('historyDemoSuffix'))+'<small>'+esc(x.demo_reference)+' · '+esc(x.created_at)+'</small></span><b>'+esc(x.status==='pending'?depositText('statusPending'):x.status==='accepted'?depositText('statusAccepted'):depositText('statusCancelled'))+'</b></div>').join('')||esc(depositText('emptyHistory'));
-  } catch(e) {
-    const box=document.getElementById('memberDepositHistory');
-    if(box)box.textContent=e.message;
-  }
-}
+let tkHistoryData={deposit:[],withdraw:[]};
+let tkHistoryState={deposit:{preset:'today',start:'',end:'',type:'All'},withdraw:{preset:'today',start:'',end:''}};
+let tkHistoryCalendar={kind:'deposit',month:new Date(),first:'',second:''};
+function tkHistoryDhakaParts(value){const raw=String(value||'').replace(' ','T');const d=value instanceof Date?value:new Date(/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(raw)?raw:raw+'Z');if(Number.isNaN(d.getTime()))return null;const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);const out={};parts.forEach(p=>{out[p.type]=p.value;});return out;}
+function tkHistoryDateKey(value){const p=tkHistoryDhakaParts(value);return p?p.year+'-'+p.month+'-'+p.day:'';}
+function tkHistoryToday(){const p=tkHistoryDhakaParts(new Date());return p?p.year+'-'+p.month+'-'+p.day:'';}
+function tkHistoryShift(day,n){const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function tkHistoryRange(kind){const st=tkHistoryState[kind],today=tkHistoryToday();if(st.preset==='today')return [today,today];if(st.preset==='yesterday'){const y=tkHistoryShift(today,-1);return [y,y];}if(st.preset==='7days')return [tkHistoryShift(today,-6),today];return [st.start||today,st.end||st.start||today];}
+function tkHistoryDateLabel(kind){const [a,b]=tkHistoryRange(kind);return a.slice(5).replace('-','/')+' - '+b.slice(5).replace('-','/');}
+function tkHistoryFormatDate(v){const raw=String(v||'').replace(' ','T');const d=new Date(/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(raw)?raw:raw+'Z');if(Number.isNaN(d.getTime()))return String(v||'');const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d),o={};parts.forEach(p=>{o[p.type]=p.value;});return o.year+'-'+o.month+'-'+o.day+' '+o.hour+':'+o.minute+':'+o.second;}
+function tkHistoryFiltered(kind){const [from,to]=tkHistoryRange(kind);return (tkHistoryData[kind]||[]).filter(x=>{const day=tkHistoryDateKey(x.created_at);const st=tkHistoryState[kind];return day>=from&&day<=to&&(kind!=='deposit'||st.type==='All'||String(x.method)===st.type);});}
+function tkHistorySetPreset(kind,preset){tkHistoryState[kind].preset=preset;tkHistoryState[kind].start='';tkHistoryState[kind].end='';tkHistoryRender(kind);}
+function tkHistoryOpenTypes(){const st=tkHistoryState.deposit;const methods=['All',...new Set(tkHistoryData.deposit.map(x=>x.method).filter(Boolean))];const host=document.getElementById('tkHistoryTypeMenu');if(!host)return;host.innerHTML='<div class="tk-history-type-shade" onclick="tkHistoryCloseTypes()"></div><div class="tk-history-type-pop">'+methods.map(m=>'<button onclick="tkHistoryChooseType(\''+esc(m)+'\')">'+esc(m)+'</button>').join('')+'</div>';host.hidden=false;}
+function tkHistoryChooseType(type){tkHistoryState.deposit.type=type;tkHistoryCloseTypes();tkHistoryRender('deposit');}
+function tkHistoryCloseTypes(){const e=document.getElementById('tkHistoryTypeMenu');if(e){e.hidden=true;e.innerHTML='';}}
+function tkHistoryOpenCalendar(kind){const [a,b]=tkHistoryRange(kind);tkHistoryCalendar={kind,month:new Date(a+'T12:00:00'),first:a,second:b};tkHistoryCalendarRender();}
+function tkHistoryMonthMove(delta){tkHistoryCalendar.month.setMonth(tkHistoryCalendar.month.getMonth()+delta);tkHistoryCalendarRender();}
+function tkHistoryPickDay(day){const c=tkHistoryCalendar;if(!c.first||c.second||day<c.first){c.first=day;c.second='';}else{c.second=day;}tkHistoryCalendarRender();}
+function tkHistoryClearDates(){const st=tkHistoryState[tkHistoryCalendar.kind];st.preset='today';st.start='';st.end='';tkHistoryCalendar.first='';tkHistoryCalendar.second='';tkHistoryCalendarRender();}
+function tkHistoryApplyDates(){const c=tkHistoryCalendar,st=tkHistoryState[c.kind];if(c.first){st.start=c.first;st.end=c.second||c.first;st.preset='custom';}tkHistoryCloseCalendar();tkHistoryRender(c.kind);}
+function tkHistoryCloseCalendar(){const e=document.getElementById('tkHistoryCalendarHost');if(e){e.hidden=true;e.innerHTML='';}}
+function tkHistoryCalendarRender(){const c=tkHistoryCalendar,m=c.month,year=m.getFullYear(),month=m.getMonth(),firstDay=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate(),prevDays=new Date(year,month,0).getDate();const cells=[];for(let i=0;i<42;i++){let day,dt;if(i<firstDay){dt=new Date(year,month-1,prevDays-firstDay+i+1);day=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');cells.push({day,num:dt.getDate(),off:true});}else if(i>=firstDay+days){dt=new Date(year,month+1,i-firstDay-days+1);day=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');cells.push({day,num:dt.getDate(),off:true});}else{day=year+'-'+String(month+1).padStart(2,'0')+'-'+String(i-firstDay+1).padStart(2,'0');cells.push({day,num:i-firstDay+1,off:false});}}const monthName=m.toLocaleString('en-US',{month:'short'}).toUpperCase();const host=document.getElementById('tkHistoryCalendarHost');if(!host)return;host.hidden=false;host.innerHTML='<div class="tk-history-calendar-shade" onclick="tkHistoryCloseCalendar()"></div><section class="tk-history-calendar"><div class="tk-history-calendar-range"><b>'+((c.first||'').slice(5).replace('-','/')||'MM/DD')+'</b><span> - </span><b>'+((c.second||c.first||'').slice(5).replace('-','/')||'MM/DD')+'</b><button onclick="tkHistoryClearDates()">Clear</button></div><div class="tk-history-calendar-title"><button onclick="tkHistoryMonthMove(-1)">‹</button><b>'+monthName+'　'+year+'</b><button onclick="tkHistoryMonthMove(1)">›</button></div><div class="tk-history-calendar-grid">'+['SUN','MON','TUE','WED','THU','FRI','SAT'].map(x=>'<b>'+x+'</b>').join('')+cells.map(x=>'<button class="'+(x.off?'off ':'')+((x.day===c.first||x.day===c.second)?'chosen':'')+((c.first&&c.second&&x.day>c.first&&x.day<c.second)?'between':'')+'" onclick="tkHistoryPickDay(\''+x.day+'\')">'+x.num+'</button>').join('')+'</div><button class="tk-history-calendar-ok" onclick="tkHistoryApplyDates()">OK</button></section>';}
+function tkHistoryHeader(kind){const title=kind==='deposit'?'Deposit Record':'Withdrawal Record';return '<header class="tk-history-head"><button onclick="page(\''+(kind==='deposit'?'member':'withdraw')+'\')" aria-label="Back">‹</button><h2>'+title+'</h2><button type="button" class="tk-history-head-icon tk-history-switch" onclick="tkHistoryToggle()" aria-label="অন্য হিস্ট্রি দেখুন">▤</button></header>';}
+function tkHistoryToggle(){const depositPage=document.querySelector('.deposit-record-page');const withdrawPage=document.querySelector('.withdraw-record-page');if(depositPage)return page('withdrawRecord');if(withdrawPage)return page('depositRecord');}
+function tkHistoryFilters(kind){const tabs=['today','yesterday','7days'];const names=['Today','Yesterday','7-days'];return '<nav class="tk-history-tabs">'+tabs.map((p,i)=>'<button class="'+(tkHistoryState[kind].preset===p?'active':'')+'" onclick="tkHistorySetPreset(\''+kind+'\',\''+p+'\')">'+names[i]+'</button>').join('')+'</nav><div class="tk-history-filterbar"><button onclick="'+(kind==='deposit'?'tkHistoryChooseType(\'All\')':'void(0)')+'" class="tk-history-filter">'+(kind==='deposit'?'All':'All')+'</button>'+(kind==='deposit'?'<button onclick="tkHistoryOpenTypes()" class="tk-history-filter">Types</button>':'')+'<button class="tk-history-filter tk-history-date" onclick="tkHistoryOpenCalendar(\''+kind+'\')">▦　'+tkHistoryDateLabel(kind)+'</button></div>';}
+function tkHistoryStatus(kind,x){if(kind==='deposit')return x.status==='accepted'?'Successful':x.status==='cancelled'?'Cancelled':'New';return x.status==='approved'?'Withdrawal success':x.status==='rejected'?'Withdrawal failed':'Processing';}
+function tkHistoryRender(kind){const tabs=document.querySelectorAll('.tk-history-tabs button');const presets=['today','yesterday','7days'];tabs.forEach((b,i)=>b.classList.toggle('active',tkHistoryState[kind].preset===presets[i]));const dateLabel=document.querySelector(kind==='deposit'?'.deposit-record-page .tk-history-date':'.withdraw-record-page .tk-history-date');if(dateLabel)dateLabel.innerHTML='▦　'+tkHistoryDateLabel(kind);const box=document.getElementById(kind==='deposit'?'tkDepositHistoryList':'tkWithdrawHistoryList');if(!box)return;const rows=tkHistoryFiltered(kind);if(!rows.length){box.innerHTML='<div class="tk-history-empty"><div class="tk-history-empty-art">✈<span>✦</span><i>▱</i></div><div>No data</div></div>';const total=document.getElementById('tkWithdrawTotal');if(total)total.textContent='0.00';return;}if(kind==='deposit'){box.innerHTML=rows.map(x=>'<article class="tk-deposit-record"><div class="tk-record-method">'+esc(String(x.method||'').toUpperCase())+'</div><div class="tk-record-time">'+esc(tkHistoryFormatDate(x.created_at))+'</div><div class="tk-record-details"><div>Deposit ref#:　'+esc(x.demo_reference||'-')+' <button class="tk-copy-ref" onclick="GenUI.copy(\''+esc(x.demo_reference||'')+'\')">▣</button></div><div>Postscript:　'+esc(x.payment_channel||'-')+'</div><div>Received time:　'+esc(x.received_time?tkHistoryFormatDate(x.received_time):'-')+'</div><div>Handling fee:　'+(x.received_time&&x.handling_fee!=null?Number(x.handling_fee).toLocaleString('en-US',{minimumFractionDigits:2}):'-')+'</div><div>Promotions:　'+esc(x.promotions||'-')+'</div><div>Remarks:　'+esc(x.remarks||'-')+'</div></div><div class="tk-deposit-summary"><div>Request<br><b>'+Number(x.amount||0).toLocaleString('en-US',{minimumFractionDigits:2})+'</b></div><div>Received<br>amount<br>'+(x.status==='accepted'&&x.received_amount!=null?Number(x.received_amount).toLocaleString('en-US',{minimumFractionDigits:2}):'-')+'</div><div>Bonus<br>Amount<br>'+(x.status==='accepted'&&x.bonus_amount!=null?Number(x.bonus_amount).toLocaleString('en-US',{minimumFractionDigits:2}):'-')+'</div><div>Status<br><strong style="'+(x.status==='accepted'?'color:#16a34a;font-weight:700;':'')+'">'+esc(tkHistoryStatus(kind,x))+'</strong></div></div></article>').join('');}else{box.innerHTML=rows.map(x=>'<article class="tk-withdraw-record"><div class="tk-withdraw-top"><b><i>↗</i>'+esc(x.method||'')+'</b><time>'+esc(tkHistoryFormatDate(x.created_at))+'</time></div><div class="tk-withdraw-details"><div>Withdrawal Type:　E-wallet</div><div>Withdrawal number:　'+esc(x.wallet_number||'-')+'</div><div>Remarks:　'+esc(x.reject_reason||'-')+'</div></div><div class="tk-withdraw-summary"><div><span>Amount</span><b>'+Number(x.amount||0).toLocaleString('en-US',{minimumFractionDigits:2})+'</b></div><div><span>Status</span><strong class="'+(x.status==='approved'?'success':x.status==='rejected'?'failed':'pending')+'">'+esc(tkHistoryStatus(kind,x))+'</strong></div></div></article>').join('');}const total=document.getElementById('tkWithdrawTotal');if(total)total.textContent=rows.reduce((n,x)=>n+Number(x.amount||0),0).toLocaleString('en-US',{minimumFractionDigits:2});}
+async function depositRecordPage(){if(!me)return showAuth();shell('<div class="tk-history-page deposit-record-page">'+tkHistoryHeader('deposit')+tkHistoryFilters('deposit')+'<div id="tkDepositHistoryList" class="tk-history-list"><div class="tk-history-loading">Loading...</div></div><div id="tkHistoryTypeMenu" hidden></div><div id="tkHistoryCalendarHost" hidden></div></div>',{fullScreen:true});try{const d=await api('/demo-deposits');tkHistoryData.deposit=d.requests||[];tkHistoryRender('deposit');}catch(e){const b=document.getElementById('tkDepositHistoryList');if(b)b.textContent=e.message;}}
+async function withdrawRecordPage(){if(!me)return showAuth();shell('<div class="tk-history-page withdraw-record-page">'+tkHistoryHeader('withdraw')+tkHistoryFilters('withdraw')+'<div id="tkWithdrawHistoryList" class="tk-history-list"><div class="tk-history-loading">Loading...</div></div><div id="tkWithdrawTotalBar">Total: <b id="tkWithdrawTotal">0.00</b></div><div id="tkHistoryCalendarHost" hidden></div></div>',{fullScreen:true});try{const d=await api('/withdraw-requests');tkHistoryData.withdraw=d.requests||[];tkHistoryRender('withdraw');}catch(e){const b=document.getElementById('tkWithdrawHistoryList');if(b)b.textContent=e.message;}}
 
-async function depositPage(){
-  if(!me) return showAuth();
-  const t=depositText;
-  shell(`<div class="page member-subpage">
-    <div class="member-subpage-heading"><button onclick="page('member')">‹</button><h2>${esc(t('pageTitle'))}</h2></div>
-    <style>.demo-number-panel{margin:12px 0;padding:15px 12px;border:1px solid #c9a24e;border-radius:13px;background:linear-gradient(145deg,#173d39,#0b292f);text-align:center;box-shadow:0 5px 14px #0004}
-.demo-number-label{font-size:10px;font-weight:1000;letter-spacing:1.5px;color:#f5d77e}
-.demo-number-row{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0}
-.demo-number-row strong{font-size:clamp(25px,7vw,34px);letter-spacing:1.5px;color:#fff1bd;text-shadow:0 2px 8px #0008}
-.demo-number-row button{padding:9px 14px;border:1px solid #f3d17c;border-radius:9px;background:linear-gradient(145deg,#ffe58a,#d59a2e);color:#30210c;font-weight:1000}
-.demo-number-panel small{display:block;font-size:11px;color:#ffe6b3;line-height:1.5}</style>
-    <div class="demo-number-panel">
-      <div class="demo-number-label">${esc(t('numberLabel'))}</div>
-      <div class="demo-number-row"><strong id="demoDisplayNumber">${esc(supportSettings.demo_display_number || '01790365006')}</strong><button type="button" onclick="copyDemoNumber(this)">${esc(t('copyButton'))}</button></div>
-      <small>${esc(t('numberNotice'))}</small>
-    </div>
-    ${depositExtraCategories()}
-    <div class="card coin-request-card demo-deposit-card">
-      <h3>${esc(t('paymentTitle'))}</h3>
-      <div class="demo-payment-methods">
-        <button type="button" class="demo-payment-method" data-method="Demo bKash" aria-pressed="false" onclick="selectDemoMethod('Demo bKash')">${demoPaymentImages.bkash ? '<img src="'+esc(demoPaymentImages.bkash)+'" alt="bKash" style="width:100%;height:34px;object-fit:contain">' : esc(t('methodBkash'))} <small>${esc(t('demoBadge'))}</small></button>
-        <button type="button" class="demo-payment-method" data-method="Demo Nagad" aria-pressed="false" onclick="selectDemoMethod('Demo Nagad')">${demoPaymentImages.nagad ? '<img src="'+esc(demoPaymentImages.nagad)+'" alt="Nagad" style="width:100%;height:34px;object-fit:contain">' : esc(t('methodNagad'))} <small>${esc(t('demoBadge'))}</small></button>
-        <button type="button" class="demo-payment-method" data-method="Demo Rocket" aria-pressed="false" onclick="selectDemoMethod('Demo Rocket')">${demoPaymentImages.rocket ? '<img src="'+esc(demoPaymentImages.rocket)+'" alt="Rocket" style="width:100%;height:34px;object-fit:contain">' : esc(t('methodRocket'))} <small>${esc(t('demoBadge'))}</small></button>
-      </div>
-      <input type="hidden" id="demoPaymentMethod" value="">
-      <label for="demoAmount">${esc(t('amountLabel'))}</label>
-      <input id="demoAmount" class="field" type="number" min="1" step="1" inputmode="numeric" placeholder="${esc(t('amountPlaceholder'))}" oninput="syncDemoAmountInput()">
-      <div class="demo-amount-buttons">
-        <button type="button" class="demo-amount-button" data-amount="100" onclick="selectDemoAmount(100)">${esc(t('currencyPrefix'))}${esc(t('preset100'))}</button>
-        <button type="button" class="demo-amount-button" data-amount="200" onclick="selectDemoAmount(200)">${esc(t('currencyPrefix'))}${esc(t('preset200'))}</button>
-        <button type="button" class="demo-amount-button" data-amount="300" onclick="selectDemoAmount(300)">${esc(t('currencyPrefix'))}${esc(t('preset300'))}</button>
-        <button type="button" class="demo-amount-button" data-amount="500" onclick="selectDemoAmount(500)">${esc(t('currencyPrefix'))}${esc(t('preset500'))}</button>
-        <button type="button" class="demo-amount-button" data-amount="1000" onclick="selectDemoAmount(1000)">${esc(t('currencyPrefix'))}${esc(t('preset1000'))}</button>
-      </div>
-      <label for="demoReference">${esc(t('referenceLabel'))}</label>
-      <input id="demoReference" class="field" type="text" maxlength="80" autocomplete="off" placeholder="${esc(t('referencePlaceholder'))}">
-      <small class="muted">${esc(t('referenceHint'))}</small>
-      <button class="primary" onclick="submitDemoDeposit()">${esc(t('submitButton'))}</button>
-      <p id="demoDepositMsg" class="muted"></p>
-    </div>
-    <button class="secondary" onclick="page('member')">${esc(t('backButton'))}</button>
-  </div>`);
+
+let selectedDepositMethod=localStorage.getItem('tk777_deposit_method')||'';
+let selectedDepositChannel='';
+let selectedDepositAmount=0;
+let selectedDepositLanguage='bn';
+function depositMethods(){const configured=Array.isArray(depositPageSettings.methods)?depositPageSettings.methods:[];const source=configured.some(m=>m&&m.enabled!==false&&m.id&&m.kind)?configured:DEFAULT_DEPOSIT_PAGE_SETTINGS.methods;return source.filter(m=>m&&m.enabled!==false&&m.id&&m.kind).map(m=>({...m,short:m.short||String(m.kind).toUpperCase(),title:m.title||m.id}));}
+function depositPage(){
+ if(!me)return showAuth();
+ if(!depositMethods().some(x=>x.id===selectedDepositMethod))selectedDepositMethod='';
+ selectedDepositChannel='';selectedDepositAmount=0;selectedDepositLanguage='bn';
+ renderDepositMethodStep();
+}
+function depositMethodLogo(m){
+ const url=m.kind==='usdt'?'':String(m.logoUrl||(supportSettings.payment_images||{})[m.kind]||'');
+ return url?'<img src="'+esc(url)+'" alt="'+esc(m.short)+'">':'<span class="tk-deposit-logo '+m.kind+'">'+(m.kind==='bkash'?'bK':m.kind==='nagad'?'নগদ':m.kind==='rocket'?'R':'₮')+'</span>';
+}
+function depositChannelsFor(m){return Array.isArray(m.channels)?m.channels.map(x=>typeof x==='string'?x:String(x.label||'')).filter(Boolean):[];}
+function depositGuideMarkup(m){
+ const guides=supportSettings.payment_guides||{};
+ const src=String(m.guideUrl||guides[m.id]||guides[m.kind]||'');
+ if(src)return '<div class="tk-deposit-guide"><img src="'+esc(src)+'" alt="'+esc(m.title)+' payment process"></div>';
+ const steps=m.kind==='usdt'?['Wallet খুলুন','TRC20 নির্বাচন করুন','ঠিকানা যাচাই করুন','পরিমাণ পাঠান','Transaction ID নিন','নিচে জমা দিন']:m.id.includes('VIP')?['অ্যাপে লগইন করুন','Cash Out নির্বাচন করুন','প্রদত্ত নম্বর দিন','পরিমাণ লিখুন','PIN দিয়ে নিশ্চিত করুন','TrxID সংগ্রহ করুন']:['অ্যাপে লগইন করুন','Send Money নির্বাচন করুন','প্রদত্ত নম্বর দিন','পরিমাণ লিখুন','PIN দিয়ে নিশ্চিত করুন','TrxID সংগ্রহ করুন'];
+ return '<div class="tk-deposit-guide tk-deposit-guide-fallback"><strong>'+esc(m.title)+' প্রক্রিয়া</strong><div>'+steps.map((x,i)=>'<span><b>'+(i+1)+'</b>'+esc(x)+'</span>').join('')+'</div></div>';
+}
+function renderDepositMethodStep(){
+ const methods=depositMethods();
+ const cards=methods.map(m=>'<button type="button" class="tk-deposit-method '+(selectedDepositMethod===m.id?'selected':'')+'" onclick="chooseDepositMethod('+JSON.stringify(m.id).replace(/"/g,'&quot;')+')"><i>👍</i>'+depositMethodLogo(m)+'<strong>'+esc(m.title)+'</strong>'+(m.kind==='usdt'?'<small>+1.5%</small>':'')+(selectedDepositMethod===m.id?'<em>✓</em>':'')+'</button>').join('');
+ const m=methods.find(x=>x.id===selectedDepositMethod);
+ const availableChannels=m?depositChannelsFor(m):[];
+ if(m&&(!availableChannels.includes(selectedDepositChannel)))selectedDepositChannel=availableChannels[0]||'';
+ const bannerUrl=String(depositPageSettings.bannerImageUrl||'').trim();
+ const guide=bannerUrl?'<div class="tk-deposit-guide tk-deposit-admin-banner"><img src="'+esc(bannerUrl)+'" alt="Deposit payment process banner"></div>':(m?depositGuideMarkup(m):'<div class="tk-deposit-guide-placeholder">পেমেন্ট পদ্ধতি নির্বাচন করুন</div>');
+ const channels=m?depositChannelsFor(m):[];
+ const ch=channels.map((n,i)=>'<button type="button" class="tk-deposit-channel '+(selectedDepositChannel===n?'selected':'')+'" onclick="selectDepositChannel('+JSON.stringify(n).replace(/"/g,'&quot;')+')"><i>👍</i><b>'+esc(n)+'</b>'+(selectedDepositChannel===n?'<em>✓</em>':'')+'</button>').join('');
+ const amounts=Array.isArray(depositPageSettings.amounts)?depositPageSettings.amounts.map(Number).filter(n=>Number.isSafeInteger(n)&&n>0):DEFAULT_DEPOSIT_PAGE_SETTINGS.amounts;
+ const am=amounts.map(n=>'<button type="button" class="tk-deposit-amount '+(selectedDepositAmount===n?'selected':'')+'" onclick="selectDepositAmount('+n+')">'+n.toLocaleString('en-US')+'</button>').join('');
+ const channelSection=m?'<h3 class="tk-deposit-section-title"><i></i>'+esc(depositPageSettings.channelTitle||'Payment Channel')+'</h3><div class="tk-deposit-channel-list">'+ch+'</div><h3 class="tk-deposit-section-title"><i></i>'+esc(depositPageSettings.amountTitle||'Deposit Amounts')+'</h3><div class="tk-deposit-amount-grid">'+am+'</div><input id="tkDepositAmount" class="tk-deposit-custom-input" type="number" inputmode="numeric" min="1" max="1000000" placeholder="'+esc(depositPageSettings.amountPlaceholder||'100 - 50,000')+'" value="'+(selectedDepositAmount||'')+'" oninput="syncDepositAmount(this.value)"><small class="tk-deposit-limit">'+esc(depositPageSettings.depositInfo||'Deposit Info: 24/24')+'</small>':'';
+ shell('<div class="tk-deposit-page"><div class="tk-deposit-heading"><button onclick="page(\'member\')">‹</button><h2>'+esc(depositPageSettings.pageTitle||'Deposit')+'</h2><button class="tk-deposit-record" onclick="page(\'depositRecord\')">▤</button></div><h3 class="tk-deposit-section-title"><i></i>'+esc(depositPageSettings.methodTitle||'Deposit Method')+'</h3><div class="tk-deposit-method-grid">'+cards+'</div>'+guide+channelSection+'<button class="tk-deposit-next '+(m&&selectedDepositChannel&&selectedDepositAmount>0?'ready':'')+'" onclick="openDepositPaymentPage()">'+esc(depositPageSettings.nextLabel||'Next')+'</button></div>', {fullScreen:true});
+}
+function chooseDepositMethod(m){
+ const target=depositMethods().find(x=>x.id===m);
+ if(!target)return;
+ if(target.kind==='usdt'||String(target.id).toUpperCase().includes('TRC')){toast('এটি পেমেন্ট বন্ধ আছে');return;}
+ selectedDepositMethod=m;localStorage.setItem('tk777_deposit_method',m);selectedDepositChannel=depositChannelsFor(depositMethods().find(x=>x.id===m))[0]||'';selectedDepositAmount=0;renderDepositMethodStep();
+}
+function selectDepositChannel(n){selectedDepositChannel=n;renderDepositMethodStep();}
+function selectDepositAmount(n){selectedDepositAmount=n;renderDepositMethodStep();}
+function syncDepositAmount(v){
+ selectedDepositAmount=Number(v)||0;
+ document.querySelectorAll('.tk-deposit-amount').forEach(x=>x.classList.toggle('selected',Number(x.textContent.replace(/,/g,''))===selectedDepositAmount));
+ const next=document.querySelector('.tk-deposit-next');
+ if(next)next.classList.toggle('ready',!!selectedDepositChannel&&Number.isSafeInteger(selectedDepositAmount)&&selectedDepositAmount>0);
+}
+function openDepositPaymentPage(){
+ const amount=Number(document.getElementById('tkDepositAmount')?.value||selectedDepositAmount);
+ if(!selectedDepositMethod)return toast('Deposit Method নির্বাচন করুন');
+ if(!selectedDepositChannel)return toast('Payment Channel নির্বাচন করুন');
+ const min=Math.max(1,Number(depositPageSettings.minAmount)||1),max=Math.max(min,Number(depositPageSettings.maxAmount)||1000000);if(!Number.isSafeInteger(amount)||amount<min||amount>max)return toast('সঠিক Deposit Amount লিখুন');
+ selectedDepositAmount=amount;
+ const m=depositMethods().find(x=>x.id===selectedDepositMethod),kind=m.kind;
+ const transferType=m.id.toLowerCase().includes('cash out')?'cashOut':'sendMoney';const methodNumbers=depositPageSettings.numbers?.[kind]||{};const numbers=Array.isArray(methodNumbers[transferType])?methodNumbers[transferType].filter(Boolean):(Array.isArray(methodNumbers)?methodNumbers:[]);const wallet=kind==='usdt'?String(supportSettings.usdt_trc20_address||''):(numbers.length?numbers[Math.floor(Math.random()*numbers.length)]:String((supportSettings.numbers||{})[kind]||''));
+ const img=String(m.paymentPageLogoUrl||'')||(kind==='usdt'?'':String((supportSettings.payment_images||{})[kind]||''));
+ window.tkSelectedDepositWallet=wallet;window.tkSelectedDepositTransferType=transferType||'sendMoney';
+ const p=document.createElement('div');p.className='tk-deposit-success-overlay';
+ p.innerHTML='<div class="tk-deposit-success tk-complete-deposit"><h3>Complete Deposit</h3><p>Go to the deposit page and complete the payment to finish the deposit.</p><button type="button">Go to Deposit Page</button></div>';
+ p.querySelector('button').onclick=()=>{p.remove();const loading=document.createElement('div');loading.className='tk-deposit-page-loading';loading.innerHTML='<div style="background:#fff;border-radius:12px;padding:22px 28px;min-width:130px;text-align:center;box-shadow:0 4px 20px #0002"><div style="width:30px;height:30px;border:3px solid #ddd;border-top-color:#08745a;border-radius:50%;margin:0 auto 10px;animation:tkDepositSpin .7s linear infinite"></div><b style="font-size:14px;color:#333">Loading...</b></div>';loading.style.cssText='position:fixed;inset:0;z-index:99999;background:#ffffffeb;display:flex;align-items:center;justify-content:center';if(!document.getElementById('tk-deposit-spin-style')){const style=document.createElement('style');style.id='tk-deposit-spin-style';style.textContent='@keyframes tkDepositSpin{to{transform:rotate(360deg)}}';document.head.appendChild(style);}document.body.appendChild(loading);setTimeout(()=>{loading.remove();renderDepositExternalPage(amount,m,kind,wallet,img);},1000);};
+ document.body.appendChild(p);
+}
+function renderDepositExternalPage(amount,m,kind,wallet,img){
+ const brand=kind==='bkash'?'BKASH Deposit':kind==='nagad'?'NAGAD Deposit':'USDT Deposit';
+ const warning=selectedDepositLanguage==='bn'?'আপনি যদি টাকার পরিমাণ পরিবর্তন করেন (BDT '+amount.toLocaleString('en-US')+'), আপনি ক্রেডিট পেতে সক্ষম হবেন না।':'If you change the amount (BDT '+amount.toLocaleString('en-US')+'), you will not be able to receive credit.';
+ const notes=selectedDepositLanguage==='bn'?'লেনদেন আইডি সঠিকভাবে পূরণ করতে হবে, অন্যথায় স্কোর ব্যর্থ হবে!!':'Transaction ID must be entered correctly, otherwise the order will fail.';
+ shell('<div class="tk-payment-page"><div class="tk-payment-top"><div><b>BDT '+amount.toLocaleString('en-US')+'</b><small>কম বা বেশি ক্যাশআউট করবেন না</small></div><div><div class="tk-pay-service"><span class="tk-pay-pill">PAY</span><span class="tk-pay-service-text">SERVICE</span></div><button class="tk-payment-lang" onclick="toggleDepositLanguage()" aria-label="Change language"><span class="'+(selectedDepositLanguage==='en'?'is-active':'')+'">EN</span><span class="'+(selectedDepositLanguage==='bn'?'is-active':'')+'">বাংলা</span></button></div></div><p class="tk-payment-warning">'+warning+'</p><div class="tk-payment-brand tk-payment-brand-'+esc(kind)+'">'+(img?'<img src="'+esc(img)+'" alt="'+esc(m.short)+'">':'<b>'+esc(brand)+'</b>')+'<strong>'+esc(brand)+'</strong></div><label>Wallet No<span>*</span></label><p>এই '+esc(m.short)+' নাম্বারে '+(kind==='usdt'?'USDT পাঠান':(String(m.id).toLowerCase().includes('cash out')?'শুধুমাত্র ক্যাশ আউট গ্রহণ করা হয়':'শুধুমাত্র সেন্ড মানি গ্রহণ করা হয়'))+'</p><div class="tk-payment-wallet"><strong>'+esc(wallet||'Payment address সেট করা হয়নি')+'</strong><button class="tk-wallet-copy" type="button" onclick="copyDepositWallet(this)" aria-label="Copy wallet number"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copy</span></button></div><label>ক্যাশআউটের TrxID নাম্বারটি লিখুন <em>(প্রয়োজন)</em></label><input id="tkDepositTrx" class="tk-payment-trx" type="text" maxlength="80" placeholder="TrxID অবশ্যই পূরণ করতে হবে!"><button class="tk-payment-confirm" onclick="confirmDepositRequest()">নিশ্চিত</button><div class="tk-payment-notes"><b>সতর্কতা:</b><strong>'+notes+'</strong><p>অনুগ্রহ করে নিশ্চিত হয়ে নিন যে আপনি '+esc(m.short)+' deposit ওয়ালেটে সঠিকভাবে লেনদেন সম্পন্ন করেছেন। ভুল Transaction ID দিলে Deposit Request বাতিল হতে পারে।</p></div></div>', {fullScreen:true});
+}
+function toggleDepositLanguage(){selectedDepositLanguage=selectedDepositLanguage==='bn'?'en':'bn';const m=depositMethods().find(x=>x.id===selectedDepositMethod);const kind=m.kind;const wallet=kind==='usdt'?String(supportSettings.usdt_trc20_address||''):String(window.tkSelectedDepositWallet||(supportSettings.numbers||{})[kind]||'');const img=String(m.paymentPageLogoUrl||'')||(kind==='usdt'?'':String((supportSettings.payment_images||{})[kind]||''));renderDepositExternalPage(selectedDepositAmount,m,kind,wallet,img);}
+function copyDepositWallet(btn){
+ const v=document.querySelector('.tk-payment-wallet strong')?.textContent||'';
+ if(!v||/সেট করা হয়নি/.test(v))return toast('Wallet number সেট করা হয়নি');
+ const original='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copy</span>';const done=()=>{btn.classList.add('copied');btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg><span>Copied</span>';toast('কপি হয়েছে');setTimeout(()=>{if(btn.isConnected){btn.classList.remove('copied');btn.innerHTML=original;}},1500);};
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(v).then(done).catch(()=>fallbackCopyDemoNumber(v,done));else fallbackCopyDemoNumber(v,done);
+}
+async function confirmDepositRequest(){
+ const input=document.getElementById('tkDepositTrx'),ref=String(input?.value||'').trim();
+ if(!ref)return toast('TrxID লিখুন');
+ if(!/^[A-Za-z0-9_-]{3,80}$/.test(ref))return toast('সঠিক TrxID লিখুন');
+ if(!window.confirm('This order can only be submitted once, please confirm your Transaction ID: '+ref+' is correct!'))return;
+ const submit=document.querySelector('.tk-payment-confirm');if(submit)submit.disabled=true;
+ try{
+  await api('/demo-deposits',{method:selectedDepositMethod,channel:selectedDepositChannel,amount:selectedDepositAmount,demo_reference:ref});
+  const wrap=document.createElement('div');wrap.className='tk-deposit-submitted';
+  wrap.innerHTML='<input type="text" readonly value="'+esc(ref)+'"><button type="button">✎ পরিবর্তন করুন</button>';
+  input.replaceWith(wrap);
+  wrap.querySelector('button').onclick=()=>{const edit=document.createElement('input');edit.id='tkDepositTrx';edit.className='tk-payment-trx';edit.maxLength=80;edit.value=ref;wrap.replaceWith(edit);const note=document.querySelector('.tk-deposit-submitted-note');if(note)note.remove();if(submit)submit.disabled=false;};
+  const note=document.createElement('p');note.className='tk-deposit-submitted-note';note.textContent='আপনার TrxID সফলভাবে জমা হয়েছে।';wrap.after(note);
+ }catch(e){if(submit)submit.disabled=false;toast(e.message||'Request জমা দেওয়া যায়নি');}
 }
 function copyDemoNumber(button){
   const number=document.getElementById('demoDisplayNumber')?.textContent.trim()||'01790365006';
@@ -1206,23 +1979,40 @@ function logout() {
 
 let gameDepositPopupTimer = null;
 
-// Catch clicks on every game tile in the home/category grids before any legacy inline handler.
+// New users see the deposit prompt until their first deposit is successfully credited.
 if (!window.tk777GameTilePopupBound) {
   window.tk777GameTilePopupBound = true;
-  document.addEventListener('click', function(event) {
+  document.addEventListener('click', async function(event) {
     const tile = event.target.closest('.games .game');
     if (!tile) return;
     const label = String(tile.getAttribute('aria-label') || tile.textContent || '').trim();
-    // Keep Super Ace and Aviator playable even when their names are outside <strong>.
     if (/aviator/i.test(label) || /super\s*ace/i.test(label)) return;
     event.preventDefault();
     event.stopPropagation();
     if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+    try {
+      const data = await api('/me');
+      if (data?.user) {
+        me = data.user;
+        if (me.has_successful_deposit) {
+          if (typeof tile.onclick === 'function') tile.onclick.call(tile);
+          return;        }
+      }
+    } catch (_) {}
     showGameDepositPopup();
   }, true);
 }
 
-function showGameDepositPopup() {
+async function showGameDepositPopup() {
+  if (token) {
+    try {
+      const data = await api('/me');
+      if (data?.user) {
+        me = data.user;
+        if (me.has_successful_deposit) return;
+      }
+    } catch (_) {}
+  }
   const existing = document.getElementById('gameDepositPopup');
   if (existing) existing.remove();
   if (gameDepositPopupTimer) clearTimeout(gameDepositPopupTimer);
@@ -1234,7 +2024,7 @@ function showGameDepositPopup() {
     <div class="game-deposit-modal" role="dialog" aria-modal="true" aria-labelledby="gameDepositTitle">
       <button class="game-deposit-close" type="button" aria-label="বন্ধ করুন" onclick="closeGameDepositPopup()">×</button>
       <div class="game-deposit-icon">＋</div>
-      <h3 id="gameDepositTitle">এই গেম টা খেলতে ব্যালেন্স যোগ করুন</h3>
+      <h3 id="gameDepositTitle">স্লট গেম খেলতে প্রথমে একবার ডিপোজিট সম্পূর্ণ করুন। ধন্যবাদ।</h3>
       <p>ডিপোজিট পেজে গিয়ে টাকা জমা ও ব্যালেন্স যোগ করার তথ্য দেখুন।</p>
       <button class="game-deposit-button" type="button" onclick="closeGameDepositPopup();page('deposit')">ডিপোজিট</button>
     </div>`;
@@ -1264,7 +2054,8 @@ function openGame(id) {
   const gameType = String(g.game_type || '').toLowerCase();
   const isAviator = gameType === 'aviator' || /aviator/i.test(gameName);
   const isSuperAce = gameType === 'superace' || /super\s*ace/i.test(gameName);
-  if (!isAviator && !isSuperAce) {
+  const isMiniGame = gameType === 'minigame';
+  if (!isAviator && !isSuperAce && !isMiniGame) {
     isPlayingGame = false;
     showGameDepositPopup();
     return;
@@ -1308,6 +2099,7 @@ function openGame(id) {
   else if (g.game_type === 'minigame') miniGame(g);
   else if (g.game_type === 'evolution-demo') evolutionDemo(g);
 }
+
 
 /* ==========================================
    FREE VIRTUAL-COIN MINI GAMES
@@ -1796,6 +2588,8 @@ async function pollCrashState() {
 
       stopCrashVisualAnimation();
       crashVisualValue = 1;
+      crashVisualSegment = null;
+      crashVisualUpdatedAt = 0;
       crashVisualStartMs = null;
       crashVisualCrashMultiplier = null;
       const resetPlane = $('#planeWrap');
@@ -1832,10 +2626,10 @@ async function pollCrashState() {
       stage.classList.remove('countdown','crashed');
       stage.classList.add('running');
 
-      crashVisualCrashMultiplier = Number(state.crashMultiplier) > 1
-        ? Number(state.crashMultiplier)
-        : null;
-      setCrashVisualTarget(multiplier,state.startMs);
+      // Cap local animation at the latest authoritative server multiplier snapshot.
+      // The next poll advances this cap; it never exposes the future crash point.
+      crashVisualCrashMultiplier = multiplier;
+      setCrashVisualTarget(multiplier,state.startMs,state.serverNow);
       const flyingPlane = $('#planeWrap');
       if (flyingPlane) flyingPlane.classList.remove('plane-crashed');
 
@@ -1914,11 +2708,29 @@ function stopCrashVisualAnimation() {
   crashVisualSegment = null;
 }
 
-function setCrashVisualTarget(target,startMs) {
+function setCrashVisualTarget(target,startMs,serverNow) {
   if (Number.isFinite(Number(startMs))) crashVisualStartMs = Number(startMs);
   if (crashVisualStartMs === null) {
     crashVisualStartMs = Date.now()-Math.log(Math.max(1,Number(target)||1))*12000;
   }
+
+  // Smoothly animate between authoritative server snapshots instead of
+  // holding at one rounded value and jumping when the next poll arrives.
+  const nextValue = Math.max(1,Number(target)||1);
+  const now = Date.now();
+  const serverStamp = Number(serverNow);
+  const elapsed = crashVisualUpdatedAt && Number.isFinite(serverStamp)
+    ? Math.max(250,Math.min(1200,serverStamp-crashVisualUpdatedAt))
+    : 300;
+  const fromValue = Math.max(1,Number(crashVisualValue)||1);
+  crashVisualSegment = {
+    from: Math.min(fromValue,nextValue),
+    to: nextValue,
+    start: now,
+    duration: elapsed
+  };
+  if (Number.isFinite(serverStamp)) crashVisualUpdatedAt = serverStamp;
+
   if (crashVisualFrame === null) {
     crashVisualFrame = requestAnimationFrame(renderCrashVisual);
   }
@@ -1953,12 +2765,16 @@ function renderCrashVisual(now) {
     return;
   }
 
-  // Match the server's exponential flight curve continuously between polls.
-  const elapsed = Math.max(0,Date.now()+crashServerClockOffset-crashVisualStartMs);
-  const rawValue = Math.max(1,Math.exp(elapsed/12000));
-  const value = crashVisualCrashMultiplier
-    ? Math.min(rawValue,crashVisualCrashMultiplier)
-    : rawValue;
+  // Interpolate each server-confirmed interval in small visible steps.
+  // The value never runs ahead of the latest authoritative server snapshot.
+  const segment = crashVisualSegment;
+  let value = Number(crashVisualValue)||1;
+  if (segment) {
+    const progress = Math.max(0,Math.min(1,(Date.now()-segment.start)/segment.duration));
+    value = segment.from+(segment.to-segment.from)*progress;
+    if (progress >= 1) crashVisualSegment = null;
+  }
+  if (crashVisualCrashMultiplier) value = Math.min(value,crashVisualCrashMultiplier);
   crashVisualValue = value;
   updateFlightGlow(value);
 
@@ -2179,8 +2995,7 @@ async function startCrash(index) {
       throw Error('AUTO multiplier 1.01x থেকে 1000x এর মধ্যে দিন');
     }
     slot.autoTarget = target;
-    slot.busy = true;
-    updateSlotButtons(index);    const r = await api('/crash/start',{
+    slot.busy = true;    updateSlotButtons(index);    const r = await api('/crash/start',{
       gameId:crashGameId,
       betAmount:bet
     });
@@ -2383,9 +3198,9 @@ function superAce(g) {
     finally { nestedNavigation--; }
   };
 
-  window.addEventListener('popstate', function(event) {
+  window.addEventListener('popstate', async function(event) {
     if (!routes.length) routes = [{type:'home'}];
-    if (routes.length > 1) routes.pop();
+    const leavingRoute = routes.length > 1 ? routes.pop() : null;
     const route = routes[routes.length-1] || {type:'home'};
     restoring = true;
     try {
