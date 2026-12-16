@@ -5,5 +5,13 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#061b14",
-  "theme_color": "#087c4d"
+  "theme_color": "#087c4d",
+  "icons": [
+    {
+      "src": "/tk777-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

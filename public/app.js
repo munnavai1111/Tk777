@@ -997,7 +997,8 @@ const TK777_SLOT_LOGOS = {
   'slot-display-magic-ace': 'https://assets.socino.com/game/magic-ace-66e93a311c73e24c12d4150e/magic-ace-thumb-en.webp',
   'slot-display-dragon-gems': 'https://img.rationalcdn.com/starsweb/prod/43384_0.png',
   'slot-display-golden-bank': 'https://wbgame.jlfafafa3.com/All-In-One/production/img/jiliPlusPlayer/games/CzjCNYAOnopzNiDJgdfg7I6ZqWoO2bwqxGRMV8t5.png',
-  'slot-display-party-night': 'https://www.jiligames.games/wp-content/uploads/2022/07/Party-Night.png',  'slot-display-lucky-goldbricks': 'https://wbgame.jlfafafa3.com/All-In-One/production/img/jiliPlusPlayer/games/wb6WqSCuNMSdhjDBksI5jFNlUPDuJiOsT5nO0UCB.png',
+  'slot-display-party-night': 'https://www.jiligames.games/wp-content/uploads/2022/07/Party-Night.png',
+  'slot-display-lucky-goldbricks': 'https://wbgame.jlfafafa3.com/All-In-One/production/img/jiliPlusPlayer/games/wb6WqSCuNMSdhjDBksI5jFNlUPDuJiOsT5nO0UCB.png',
   'slot-display-ways-of-the-qilin': 'https://surebet247.com/static/img/icons/PG%20Soft/ways-of-the-qilin.png'
 };
 
@@ -1996,7 +1997,8 @@ if (!window.tk777GameTilePopupBound) {
         me = data.user;
         if (me.has_successful_deposit) {
           if (typeof tile.onclick === 'function') tile.onclick.call(tile);
-          return;        }
+          return;
+        }
       }
     } catch (_) {}
     showGameDepositPopup();
@@ -2995,7 +2997,8 @@ async function startCrash(index) {
       throw Error('AUTO multiplier 1.01x থেকে 1000x এর মধ্যে দিন');
     }
     slot.autoTarget = target;
-    slot.busy = true;    updateSlotButtons(index);    const r = await api('/crash/start',{
+    slot.busy = true;
+    updateSlotButtons(index);    const r = await api('/crash/start',{
       gameId:crashGameId,
       betAmount:bet
     });
