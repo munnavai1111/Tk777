@@ -742,7 +742,7 @@ async function route(req, env) {
       await ensureSchemaOnce('referral', ensureReferralSchema, env);
       const code=await makeReferralCode(env,user.id);
       const stats=await env.DB.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN reward_paid=1 THEN 1 ELSE 0 END) AS qualified FROM referrals WHERE referrer_user_id=?").bind(user.id).first();
-      const rewards=await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus')").bind(user.id).first();
+      const rewards=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN type='referral_bonus' THEN amount ELSE 0 END),0) AS invitation,COALESCE(SUM(CASE WHEN type='referral_milestone_bonus' THEN amount ELSE 0 END),0) AS achievement,COALESCE(SUM(CASE WHEN type='deposit_rebate' THEN amount ELSE 0 END),0) AS deposit FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus','deposit_rebate')").bind(user.id).first();
       const config=await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('referral_threshold','referral_bonus')").all();
       const values=Object.fromEntries((config.results||[]).map(x=>[x.key,Number(x.value)]));
       const progress=await env.DB.prepare("SELECT COALESCE(SUM(turnover),0) AS turnover FROM referrals WHERE referrer_user_id=?").bind(user.id).first();
@@ -750,9 +750,9 @@ async function route(req, env) {
       const claimedSet=new Set((claimed.results||[]).map(x=>Number(x.milestone)));
       const qualified=Number(stats?.qualified||0);
       const milestones=Array.from({length:12},(_,i)=>({milestone:i+1,amount:108+i*200,claimed:claimedSet.has(i+1),available:qualified>=i+1}));
-      const earnings=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours') THEN amount ELSE 0 END),0) AS today,COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours','-1 day') THEN amount ELSE 0 END),0) AS yesterday FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus')").bind(user.id).first();
-       const leaderboard=await env.DB.prepare("SELECT CASE WHEN length(u.username)>4 THEN substr(u.username,1,2)||'***'||substr(u.username,-2) ELSE substr(u.username,1,1)||'***' END AS username,COUNT(r.referred_user_id) AS qualified,COALESCE(t.earned,0) AS earned FROM referrals r JOIN users u ON u.id=r.referrer_user_id LEFT JOIN (SELECT user_id,SUM(amount) AS earned FROM tk_transactions WHERE type IN ('referral_bonus','referral_milestone_bonus') GROUP BY user_id) t ON t.user_id=u.id WHERE r.reward_paid=1 GROUP BY r.referrer_user_id,u.username,t.earned ORDER BY qualified DESC,earned DESC LIMIT 10").all();
-       return json({code,total:Number(stats?.total||0),qualified,earned:Number(rewards?.total||0),turnover:Number(progress?.turnover||0),threshold:values.referral_threshold||2000,bonus:values.referral_bonus||108,milestones,todayEarned:Number(earnings?.today||0),yesterdayEarned:Number(earnings?.yesterday||0),leaderboard:leaderboard.results||[]});
+      const earnings=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours') THEN amount ELSE 0 END),0) AS today,COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours','-1 day') THEN amount ELSE 0 END),0) AS yesterday FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus','deposit_rebate')").bind(user.id).first();
+       const leaderboard=await env.DB.prepare("SELECT CASE WHEN length(u.username)>4 THEN substr(u.username,1,2)||'***'||substr(u.username,-2) ELSE substr(u.username,1,1)||'***' END AS username,COUNT(r.referred_user_id) AS qualified,COALESCE(t.earned,0) AS earned FROM referrals r JOIN users u ON u.id=r.referrer_user_id LEFT JOIN (SELECT user_id,SUM(amount) AS earned FROM tk_transactions WHERE type IN ('referral_bonus','referral_milestone_bonus','deposit_rebate') GROUP BY user_id) t ON t.user_id=u.id WHERE r.reward_paid=1 GROUP BY r.referrer_user_id,u.username,t.earned ORDER BY qualified DESC,earned DESC LIMIT 10").all();
+       return json({code,total:Number(stats?.total||0),qualified,earned:Number(rewards?.invitation||0)+Number(rewards?.achievement||0)+Number(rewards?.deposit||0),invitationEarned:Number(rewards?.invitation||0),achievementEarned:Number(rewards?.achievement||0),depositEarned:Number(rewards?.deposit||0),turnover:Number(progress?.turnover||0),threshold:values.referral_threshold||2000,bonus:values.referral_bonus||108,milestones,todayEarned:Number(earnings?.today||0),yesterdayEarned:Number(earnings?.yesterday||0),leaderboard:leaderboard.results||[]});
     }
     if (p === "/api/referral/claim" && method === "POST") {
       if (!user) return json({ error: "লগইন করুন" }, 401);
@@ -2300,16 +2300,28 @@ async function route(req, env) {
       }
       const pending = await env.DB.prepare("SELECT user_id FROM demo_deposits WHERE id=? AND status='pending'").bind(id).first();
       if (!pending) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
-      const txId = uid();
-      const results = await env.DB.batch([
+      await ensureSchemaOnce("referral", ensureReferralSchema, env);
+      const referral = await env.DB.prepare("SELECT r.referrer_user_id FROM referrals r JOIN users u ON u.id=r.referrer_user_id WHERE r.referred_user_id=?").bind(pending.user_id).first();
+      const commission = referral ? Math.round(receivedAmount * 2.2) / 100 : 0;
+      const txId = uid(), referralTxId = commission > 0 ? uid() : null;
+      const statements = [
         env.DB.prepare("UPDATE demo_deposits SET status='accepted',received_amount=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM users WHERE id=(SELECT user_id FROM demo_deposits WHERE id=?))").bind(receivedAmount,id,id),
         env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(receivedAmount,pending.user_id),
         env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'deposit',?,balance,'Admin approved demo deposit request' FROM users WHERE id=? AND changes()=1").bind(txId,receivedAmount,pending.user_id)
-      ]);
+      ];
+      if (commission > 0) {
+        statements.push(
+          env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(commission,referral.referrer_user_id),
+          env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'deposit_rebate',?,balance,'Referral deposit commission 2.2%' FROM users WHERE id=? AND changes()=1").bind(referralTxId,commission,referral.referrer_user_id)
+        );
+      }
+      const results = await env.DB.batch(statements);
       if (!results[0]?.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
       if (!results[1]?.meta?.changes || !results[2]?.meta?.changes) return json({ error: "ব্যালেন্স যোগ করা যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
+      if (commission > 0 && (!results[3]?.meta?.changes || !results[4]?.meta?.changes)) return json({ error: "Referral commission যোগ করা যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
       await createInternalMessage(env,pending.user_id,"ডিপোজিট সফল হয়েছে",receivedAmount+" ভার্চুয়াল টাকা আপনার ব্যালেন্সে যোগ হয়েছে।","deposit","deposit-approved-"+id);
-      return json({ ok: true, status, credited: true });
+      if (commission > 0) await createInternalMessage(env,referral.referrer_user_id,"রেফারেল ডিপোজিট কমিশন",commission+" ভার্চুয়াল টাকা (২.২%) আপনার ব্যালেন্সে যোগ হয়েছে।","bonus","deposit-referral-"+id);
+      return json({ ok: true, status, credited: true, referralCommission: commission });
     }
 
     if (p.startsWith("/api/admin/demo-deposits/") && method === "DELETE") {
