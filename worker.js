@@ -101,7 +101,7 @@ const parseWithdrawContent = raw => {
       chooseMethodError: "বিকাশ, নগদ অথবা রকেট নির্বাচন করুন।",
       amountError: "সঠিক ব্যালেন্স পরিমাণ লিখুন।",
       balanceError: "আপনার ব্যালেন্সে পর্যাপ্ত টাকা নেই।",
-      successMessage: "Request জমা হয়েছে। নির্ধারিত কয়েন সঙ্গে সঙ্গে ব্যালেন্স থেকে কেটে Pending থাকবে; Admin বাতিল করলে কয়েন ফেরত আসবে।",
+      successMessage: "উইথড্র রিকুয়েষ্ট জমা দেয়া হয়েছে, সার্ভার গতি ঠিক থাকলে ২-৩ মিনিটের মধ্যেই পাবেন।",
       statusPending: "Pending",
       statusApproved: "Approved",
       statusRejected: "Rejected",
@@ -111,10 +111,11 @@ const parseWithdrawContent = raw => {
 
   try {
     const parsed = JSON.parse(String(raw || "{}"));
-    const fields = {};
-    for (const [key, fallback] of Object.entries(defaults.fields)) {
-      const value = parsed?.fields?.[key];
-      fields[key] = typeof value === "string" ? value.slice(0, 300) : fallback;
+    const fields = { ...defaults.fields };
+    if (parsed?.fields && typeof parsed.fields === "object" && !Array.isArray(parsed.fields)) {
+      for (const [key, value] of Object.entries(parsed.fields)) {
+        if (typeof value === "string" && value.length <= 300) fields[key] = value;
+      }
     }
     return { fields };
   } catch {
@@ -170,9 +171,7 @@ async function ensureLegacyCompatibleSchema(env) {
     ["password", "TEXT NOT NULL DEFAULT ''"],
     ["password_hash", "TEXT"],
     ["password_salt", "TEXT"],
-    ["role", "TEXT NOT NULL DEFAULT 'user'"],
-    ["suspended", "INTEGER NOT NULL DEFAULT 0"],
-    ["suspension_message", "TEXT NOT NULL DEFAULT ''"]
+    ["role", "TEXT NOT NULL DEFAULT 'user'"]
   ];
   for (const [name, definition] of additions) {
     if (!columns.has(name)) {
@@ -217,6 +216,7 @@ async function ensureLegacyCompatibleSchema(env) {
 }
 
 
+
 /* INTERNAL MESSAGES */
 async function ensureInternalMessageSchema(env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS internal_messages (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,type TEXT NOT NULL DEFAULT 'info',source_key TEXT UNIQUE,read_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();}
 async function createInternalMessage(env,userId,title,body,type="info",sourceKey=null){await ensureSchemaOnce('internal_messages', ensureInternalMessageSchema, env);await env.DB.prepare("INSERT OR IGNORE INTO internal_messages(id,user_id,title,body,type,source_key) VALUES(?,?,?,?,?,?)").bind(uid(),userId,String(title||"বার্তা").slice(0,100),String(body||"").slice(0,500),String(type||"info").slice(0,30),sourceKey).run();}
@@ -226,9 +226,26 @@ async function ensureRebateSchema(env){
   await env.DB.batch([
     env.DB.prepare("CREATE TABLE IF NOT EXISTS rebate_accounts (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,pending_paisa INTEGER NOT NULL DEFAULT 0)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS rebate_claims (id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,amount_paisa INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
-    env.DB.prepare("CREATE TRIGGER IF NOT EXISTS rebate_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN INSERT OR IGNORE INTO rebate_accounts(user_id,pending_paisa) VALUES(NEW.user_id,0); UPDATE rebate_accounts SET pending_paisa=pending_paisa+CAST(ROUND(NEW.bet_amount) AS INTEGER) WHERE user_id=NEW.user_id; END")
+    env.DB.prepare("CREATE TRIGGER IF NOT EXISTS rebate_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN INSERT OR IGNORE INTO rebate_accounts(user_id,pending_paisa) VALUES(NEW.user_id,0); UPDATE rebate_accounts SET pending_paisa=pending_paisa+CAST(ROUND(NEW.bet_amount) AS INTEGER) WHERE user_id=NEW.user_id; END"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS deposit_turnovers (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,required_total REAL NOT NULL DEFAULT 0,completed_total REAL NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS signup_bonus_turnovers (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,bonus_amount REAL NOT NULL DEFAULT 109,required_turnover REAL NOT NULL DEFAULT 327,completed_turnover REAL NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    env.DB.prepare("DROP TRIGGER IF EXISTS signup_bonus_turnover_on_game_round"),
+    env.DB.prepare("CREATE TRIGGER signup_bonus_turnover_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN UPDATE signup_bonus_turnovers SET completed_turnover=MIN(required_turnover,completed_turnover+MAX(0,NEW.bet_amount)),updated_at=CURRENT_TIMESTAMP WHERE user_id=NEW.user_id; END"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS deposit_turnover_events (id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,amount REAL NOT NULL,eligible_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',credited_at TEXT)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_turnover_events_due ON deposit_turnover_events(user_id,status,eligible_at)"),
+    env.DB.prepare("DROP TRIGGER IF EXISTS deposit_turnover_on_game_round"),
+    env.DB.prepare("CREATE TRIGGER deposit_turnover_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN INSERT OR IGNORE INTO deposit_turnovers(user_id,required_total,completed_total) VALUES(NEW.user_id,0,0); INSERT INTO deposit_turnover_events(id,user_id,amount,eligible_at) VALUES(lower(hex(randomblob(16))),NEW.user_id,NEW.bet_amount,datetime('now','+1 minute')); END")
   ]);
   await env.DB.prepare("INSERT OR IGNORE INTO rebate_accounts(user_id,pending_paisa) SELECT user_id,CAST(ROUND(COALESCE(SUM(bet_amount),0)) AS INTEGER) FROM game_rounds GROUP BY user_id").run();
+}
+async function applyMaturedDepositTurnover(env,userId){
+  const due=await env.DB.prepare("SELECT id FROM deposit_turnover_events WHERE user_id=? AND status='pending' AND eligible_at<=CURRENT_TIMESTAMP ORDER BY eligible_at LIMIT 100").bind(userId).all();
+  for(const event of (due.results||[])){
+    await env.DB.batch([
+      env.DB.prepare("UPDATE deposit_turnover_events SET status='credited',credited_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending' AND eligible_at<=CURRENT_TIMESTAMP").bind(event.id),
+      env.DB.prepare("UPDATE deposit_turnovers SET completed_total=MIN(required_total,completed_total+(SELECT amount FROM deposit_turnover_events WHERE id=?)),updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND changes()=1").bind(event.id,userId)
+    ]);
+  }
 }
 
 /* REFERRAL COINS */
@@ -331,7 +348,7 @@ async function currentUser(req, env) {
     SELECT u.id,u.username,u.email,u.role,u.balance
     FROM sessions s
     JOIN users u ON u.id=s.user_id
-    WHERE s.token_hash=? AND s.expires_at>? AND COALESCE(u.suspended,0)=0
+    WHERE s.token_hash=? AND s.expires_at>?
   `).bind(await hash(token), Date.now()).first() || null;
 }
 
@@ -374,6 +391,12 @@ async function finishCrashSession(env, session) {
       WHERE id=? AND status='active'
     `).bind(session.id)
   ]);
+}
+
+// 1% house edge crash distribution; every multiplier from 1.00x up to 10000x remains possible.
+function generateCrashMultiplier() {
+  const raw = 0.99 / (1 - rand());
+  return Number(Math.min(10000, Math.max(1, raw)).toFixed(2));
 }
 
 async function getCrashSession(env, gameId) {
@@ -421,9 +444,9 @@ async function getCrashSession(env, gameId) {
   `).first();
   const previewValue = Number(previewRow?.value);
   const generatedMultiplier =
-    Number.isFinite(previewValue) && previewValue >= 1.01 && previewValue <= 1000
+    Number.isFinite(previewValue) && previewValue >= 1.01 && previewValue <= 10000
       ? Number(previewValue.toFixed(2))
-      : Number((1.05 + Math.pow(rand(), 2.2) * 8.95).toFixed(2));
+      : generateCrashMultiplier();
 
   const fresh = {
     id: uid(),
@@ -449,9 +472,7 @@ async function getCrashSession(env, gameId) {
     ).run();
 
     if (inserted.meta.changes) {
-      const nextPreview = Number(
-        (1.05 + Math.pow(rand(), 2.2) * 8.95).toFixed(2)
-      );
+      const nextPreview = generateCrashMultiplier();
       await env.DB.prepare(`
         INSERT INTO settings(key,value)
         VALUES('aviator_next_crash_multiplier',?)
@@ -516,7 +537,6 @@ async function crashState(env, gameId) {
     status: phase,
     multiplier,
     countdownMs,
-    crashMultiplier: Number(s.crash_multiplier),
     startMs,
     serverNow: Date.now(),
     previous: history.results || []
@@ -557,26 +577,34 @@ async function route(req, env) {
     const salt = uid(), ph = await passHash(password, salt);
     try {
       await ensureSchemaOnce('referral', ensureReferralSchema, env);
+      await ensureSchemaOnce("rebate", ensureRebateSchema, env);
       const referralCode = String(body.referralCode || "").trim().toUpperCase();
       let referrer = null;
       if (referralCode) {
         referrer = await env.DB.prepare("SELECT user_id FROM referral_codes WHERE code=?").bind(referralCode).first();
         if (!referrer) return json({ error: "Referral Link সঠিক নয়" }, 400);
       }
+      const signupCfgRow=await env.DB.prepare("SELECT value FROM settings WHERE key='signup_bonus_config'").first();
+      let signupCfg={amount:109,popupMessage:"নতুন প্লেয়ার বোনাস {amount} টাকা পেয়েছেন। গেম খেলুন ও জয়ী হন।"};
+      try{const parsed=JSON.parse(String(signupCfgRow?.value||""));if(parsed&&typeof parsed==="object")signupCfg={...signupCfg,...parsed};}catch{}
+      const signupBonusAmount=Math.max(0,Math.min(100000,Math.round(Number(signupCfg.amount)||0)));
+      const signupPopupMessage=String(signupCfg.popupMessage||"নতুন প্লেয়ার বোনাস {amount} টাকা পেয়েছেন। গেম খেলুন ও জয়ী হন।").slice(0,300).replace(/\{amount\}/g,String(signupBonusAmount));
       const userInfo = await env.DB.prepare("PRAGMA table_info(users)").all();
       const idColumn = (userInfo.results || []).find(column => column.name === "id");
       let id;
       if (String(idColumn?.type || "").toUpperCase().includes("INT")) {
-        const inserted = await env.DB.prepare("INSERT INTO users (username,password,email,password_hash,password_salt,balance,role) VALUES(?,'',?,?,?,0,'user')").bind(phone, phone, ph, salt).run();
+        const inserted = await env.DB.prepare("INSERT INTO users (username,password,email,password_hash,password_salt,balance,role) VALUES(?,'',?,?,?,?, 'user')").bind(phone, phone, ph, salt, signupBonusAmount).run();
         id = Number(inserted.meta?.last_row_id);
       } else {
         id = uid();
-        await env.DB.prepare("INSERT INTO users (id,username,password,email,password_hash,password_salt,balance,role) VALUES(?,?,'',?,?,?,0,'user')").bind(id, phone, phone, ph, salt).run();
+        await env.DB.prepare("INSERT INTO users (id,username,password,email,password_hash,password_salt,balance,role) VALUES(?,?,'',?,?,?,?, 'user')").bind(id, phone, phone, ph, salt, signupBonusAmount).run();
       }
       if (id === undefined || id === null || id === "" || (typeof id === "number" && (!Number.isSafeInteger(id) || id <= 0))) throw new Error("নতুন User ID পাওয়া যায়নি");
       await makeReferralCode(env,id);
+      await env.DB.prepare("INSERT INTO signup_bonus_turnovers(user_id,bonus_amount,required_turnover,completed_turnover) VALUES(?,?,?,0)").bind(id,signupBonusAmount,signupBonusAmount*3).run();
+      await env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) VALUES(?,?,?,?,?,?)").bind(uid(),id,"signup_bonus",signupBonusAmount,signupBonusAmount,"New player registration bonus").run();
       if(referrer && Number(referrer.user_id)!==id) await env.DB.prepare("INSERT OR IGNORE INTO referrals(referred_user_id,referrer_user_id) VALUES(?,?)").bind(id,referrer.user_id).run();
-      return await loginUser(id, env);
+      return await loginUser(id, env, { signupBonusAwarded: true, signupBonusAmount, signupBonusMessage: signupPopupMessage });
     } catch (e) {
       const message = String(e?.message || e || "");
       console.error("TK777 registration failed", { message });
@@ -595,16 +623,50 @@ async function route(req, env) {
     if (phone.startsWith("+880")) phone = "0" + phone.slice(4);
     else if (phone.startsWith("880")) phone = "0" + phone.slice(3);
     if (!/^01[3-9]\d{8}$/.test(phone)) return json({ error: "সঠিক মোবাইল নম্বর দিন" }, 400);
+
+    // D1-backed login throttling: 8 failures per phone and 40 per client IP in 15 minutes.
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS login_rate_limits (rate_key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0)").run();
+    const now = Math.floor(Date.now() / 1000);
+    const windowSeconds = 15 * 60;
+    const clientIp = req.headers.get("CF-Connecting-IP") || "unknown";
+    const digestKey = async (value) => {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+      return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    };
+    const phoneKey = "phone:" + await digestKey(phone);
+    const ipKey = "ip:" + await digestKey(clientIp);
+    const readAttempts = async (key) => {
+      const row = await env.DB.prepare("SELECT window_start,attempts FROM login_rate_limits WHERE rate_key=?").bind(key).first();
+      if (!row || Number(row.window_start) <= now - windowSeconds) return 0;
+      return Number(row.attempts) || 0;
+    };
+    if (await readAttempts(phoneKey) >= 8 || await readAttempts(ipKey) >= 40) {
+      return json({ error: "অনেকবার ভুল লগইন চেষ্টা হয়েছে। ১৫ মিনিট পরে আবার চেষ্টা করুন।" }, 429);
+    }
+    const recordFailure = async (key) => {
+      await env.DB.prepare("INSERT INTO login_rate_limits(rate_key,window_start,attempts) VALUES(?,?,1) ON CONFLICT(rate_key) DO UPDATE SET attempts=CASE WHEN login_rate_limits.window_start <= ? THEN 1 ELSE login_rate_limits.attempts+1 END, window_start=CASE WHEN login_rate_limits.window_start <= ? THEN excluded.window_start ELSE login_rate_limits.window_start END").bind(key, now, now - windowSeconds, now - windowSeconds).run();
+    };
+
     const u = await env.DB.prepare("SELECT * FROM users WHERE email=? OR username=?").bind(phone, phone).first();
-    if (!u || typeof password !== "string" || password.length > 128) {
+    const passwordProvided = typeof password === "string" && password.length <= 128;
+    if (!u || !passwordProvided) {
+      await recordFailure(phoneKey);
+      await recordFailure(ipKey);
       return json({ error: "লগইন তথ্য সঠিক নয়" }, 401);
     }
-    if (Number(u.suspended || 0) === 1) return json({error:String(u.suspension_message || "আপনার অ্যাকাউন্ট সাময়িকভাবে বন্ধ রয়েছে")},403);
     const hasModernHash = typeof u.password_hash === "string" && !!u.password_hash && typeof u.password_salt === "string" && !!u.password_salt;
     const validPassword = hasModernHash
       ? await passHash(password, u.password_salt) === u.password_hash
       : String(u.password || "") === password;
-    if (!validPassword) return json({ error: "লগইন তথ্য সঠিক নয়" }, 401);
+    if (!validPassword) {
+      await recordFailure(phoneKey);
+      await recordFailure(ipKey);
+      return json({ error: "লগইন তথ্য সঠিক নয়" }, 401);
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM login_rate_limits WHERE rate_key=?").bind(phoneKey),
+      env.DB.prepare("DELETE FROM login_rate_limits WHERE rate_key=?").bind(ipKey)
+    ]);
     if (!hasModernHash) {
       const salt = uid();
       const passwordHash = await passHash(password, salt);
@@ -691,6 +753,77 @@ async function route(req, env) {
     const admin = () => requireAdmin(req, env);
 
 
+
+    if(p==="/api/support/threads"&&method==="POST"){
+      if(!user)return json({error:"লগইন করুন"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)").run();
+      const b=await req.json(),username=String(b.username||"").trim(),category=String(b.category||"").trim();
+      const allowed=["লগইন সমস্যা","ডিপোজিট সমস্যা","উইথড্র সমস্যা","গেম সংক্রান্ত সমস্যা","ব্যালেন্স সমস্যা","অ্যাকাউন্ট সমস্যা","অন্যান্য"];
+      if(username!==String(user.username||""))return json({error:"আপনার অ্যাকাউন্টের সঠিক ইউজার নাম দিন"},403);
+      if(!allowed.includes(category))return json({error:"সমস্যার ধরন নির্বাচন করুন"},400);
+      const id="CS-"+uid();
+      await env.DB.prepare("INSERT INTO support_threads(id,user_id,username,category) VALUES(?,?,?,?)").bind(id,user.id,username,category).run();
+      return json({ok:true,thread:{id,username,category,status:"open"}});
+    }
+    if(p.startsWith("/api/support/threads/")&&p.endsWith("/messages")&&method==="POST"){
+      if(!user)return json({error:"লগইন করুন"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)").run();
+      const id=decodeURIComponent(p.split("/")[4]||""),thread=await env.DB.prepare("SELECT id,status FROM support_threads WHERE id=? AND user_id=?").bind(id,user.id).first();
+      const b=await req.json(),body=String(b.body||"").trim();
+      if(!thread)return json({error:"এই Chat ID পাওয়া যায়নি"},404);
+      if(thread.status!=="open")return json({error:"এই কথোপকথনটি বন্ধ করা হয়েছে"},409);
+      if(!body||body.length>2000)return json({error:"মেসেজ ১–২০০০ অক্ষরের মধ্যে লিখুন"},400);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO support_messages(id,thread_id,sender_type,sender_id,body) VALUES(?,?,'user',?,?)").bind(uid(),id,user.id,body),
+        env.DB.prepare("UPDATE support_threads SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id)
+      ]);
+      return json({ok:true});
+    }
+    if(p.startsWith("/api/support/threads/")&&method==="GET"){
+      if(!user)return json({error:"লগইন করুন"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)").run();
+      const id=decodeURIComponent(p.split("/")[4]||"");
+      const thread=await env.DB.prepare("SELECT id,username,category,status,created_at,updated_at FROM support_threads WHERE id=? AND user_id=?").bind(id,user.id).first();
+      if(!thread)return json({error:"এই Chat ID পাওয়া যায়নি"},404);
+      const rows=await env.DB.prepare("SELECT sender_type,body,created_at FROM support_messages WHERE thread_id=? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
+      await env.DB.prepare("UPDATE support_messages SET read_by_user=1 WHERE thread_id=? AND sender_type='admin'").bind(id).run();
+      return json({thread,messages:rows.results||[]});
+    }
+    if(p==="/api/admin/support/threads"&&method==="GET"){
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)").run();
+      const rows=await env.DB.prepare("SELECT t.id,t.username,t.category,t.status,t.created_at,t.updated_at,(SELECT body FROM support_messages m WHERE m.thread_id=t.id ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM support_messages m WHERE m.thread_id=t.id AND m.sender_type='user' AND m.read_by_admin=0) AS unread_admin FROM support_threads t ORDER BY t.updated_at DESC LIMIT 300").all();
+      return json({threads:rows.results||[]});
+    }
+    if(p.startsWith("/api/admin/support/threads/")&&p.endsWith("/reply")&&method==="POST"){
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)").run();
+      const id=decodeURIComponent(p.split("/")[5]||""),thread=await env.DB.prepare("SELECT id,status FROM support_threads WHERE id=?").bind(id).first(),b=await req.json(),body=String(b.body||"").trim();
+      if(!thread)return json({error:"Chat পাওয়া যায়নি"},404);
+      if(thread.status!=="open")return json({error:"এই কথোপকথনটি বন্ধ"},409);
+      if(!body||body.length>2000)return json({error:"রিপ্লাই ১–২০০০ অক্ষরের মধ্যে লিখুন"},400);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO support_messages(id,thread_id,sender_type,sender_id,body) VALUES(?,?,'admin',?,?)").bind(uid(),id,user.id,body),
+        env.DB.prepare("UPDATE support_threads SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id)
+      ]);
+      return json({ok:true});
+    }
+    if(p.startsWith("/api/admin/support/threads/")&&method==="GET"){
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)").run();
+      const id=decodeURIComponent(p.split("/")[5]||""),thread=await env.DB.prepare("SELECT id,user_id,username,category,status,created_at,updated_at FROM support_threads WHERE id=?").bind(id).first();
+      if(!thread)return json({error:"Chat পাওয়া যায়নি"},404);
+      const rows=await env.DB.prepare("SELECT sender_type,body,created_at FROM support_messages WHERE thread_id=? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
+      await env.DB.prepare("UPDATE support_messages SET read_by_admin=1 WHERE thread_id=? AND sender_type='user'").bind(id).run();
+      return json({thread,messages:rows.results||[]});
+    }
+
     if(p==="/api/rebate"&&method==="GET"){
       if(!user)return json({error:"লগইন করুন"},401);
       await ensureSchemaOnce('rebate', ensureRebateSchema, env);
@@ -715,14 +848,50 @@ async function route(req, env) {
       const balance=await env.DB.prepare("SELECT balance FROM users WHERE id=?").bind(user.id).first();
       return json({ok:true,amount:Number(claim.amount_paisa)/100,balance:Number(balance?.balance||0)});
     }
+    if(p==="/api/new-player-reward"&&method==="GET"){
+      if(!user)return json({error:"লগইন করুন"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS new_player_reward_claims(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,card_key TEXT NOT NULL,claim_id TEXT NOT NULL UNIQUE,amount INTEGER NOT NULL,claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,card_key))").run();
+      const rows=await env.DB.prepare("SELECT card_key FROM new_player_reward_claims WHERE user_id=?").bind(user.id).all();
+      const cfgRow=await env.DB.prepare("SELECT value FROM settings WHERE key='new_player_reward_config'").first();
+      const defaults={days:7,cards:[{key:"welcome-2",amount:2,name:"নতুন সদস্যদের জন্য স্বাগত বোনাস",voucher:"WELCOME BONUS",voucherName:"Welcome Gift",description:"নতুন প্লেয়ার বোনাস",enabled:true,tone:"sky"},{key:"vip-5",amount:5,name:"VIP সদস্যদের বিশেষ পুরস্কার",voucher:"REWARD VOUCHER",voucherName:"VIP Bonus",description:"VIP Privilege Bonus",enabled:true,tone:"rose"},{key:"special-7",amount:7,name:"TK777-এর বিশেষ উপহার",voucher:"REWARD VOUCHER",voucherName:"Special Gift",description:"Special Gift Bonus",enabled:true,tone:"lime"}]};
+      let config=defaults;try{const parsed=JSON.parse(String(cfgRow?.value||""));if(parsed&&Array.isArray(parsed.cards))config={days:Math.max(1,Math.min(30,Number(parsed.days)||7)),cards:defaults.cards.map(def=>({...def,...(parsed.cards.find(x=>x.key===def.key)||{})}))};}catch{}
+      const expiry=await env.DB.prepare("SELECT CAST(strftime('%s',datetime(created_at,'+'||?||' days')) AS INTEGER) AS expires_at FROM signup_bonus_turnovers WHERE user_id=?").bind(config.days,user.id).first();
+      return json({claimed:(rows.results||[]).map(x=>x.card_key),expiresAt:Number(expiry?.expires_at||0),config});
+    }
+    if(p==="/api/new-player-reward/claim"&&method==="POST"){
+      if(!user)return json({error:"লগইন করুন"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS new_player_reward_claims(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,card_key TEXT NOT NULL,claim_id TEXT NOT NULL UNIQUE,amount INTEGER NOT NULL,claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,card_key))").run();
+      const body=await req.json(),cardKey=String(body.cardKey||"");
+      const cfgRow=await env.DB.prepare("SELECT value FROM settings WHERE key='new_player_reward_config'").first();
+      const defaults={days:7,cards:[{key:"welcome-2",amount:2,enabled:true},{key:"vip-5",amount:5,enabled:true},{key:"special-7",amount:7,enabled:true}]};
+      let config=defaults;try{const parsed=JSON.parse(String(cfgRow?.value||""));if(parsed&&Array.isArray(parsed.cards))config={days:Math.max(1,Math.min(30,Number(parsed.days)||7)),cards:defaults.cards.map(def=>({...def,...(parsed.cards.find(x=>x.key===def.key)||{})}))};}catch{}
+      const selected=config.cards.find(x=>x.key===cardKey);
+      if(!selected||selected.enabled===false)return json({error:"এই বোনাসটি বর্তমানে চালু নেই"},400);
+      const amount=Number(selected.amount);
+      if(!Number.isSafeInteger(amount)||amount<0||amount>100000)return json({error:"বোনাসের পরিমাণ সঠিক নয়"},400);
+      const expiry=await env.DB.prepare("SELECT CAST(strftime('%s',datetime(created_at,'+'||?||' days')) AS INTEGER) AS expires_at FROM signup_bonus_turnovers WHERE user_id=?").bind(config.days,user.id).first();
+      if(!expiry?.expires_at)return json({error:"এই বোনাসের রেজিস্ট্রেশন সময় পাওয়া যায়নি"},400);
+      if(Number(expiry.expires_at)<=Math.floor(Date.now()/1000))return json({error:"রেজিস্ট্রেশনের ৭ দিনের বোনাস সময় শেষ হয়েছে"},410);
+      const claimId=uid();
+      await env.DB.batch([
+        env.DB.prepare("INSERT OR IGNORE INTO new_player_reward_claims(user_id,card_key,claim_id,amount) VALUES(?,?,?,?)").bind(user.id,cardKey,claimId,amount),
+        env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND EXISTS(SELECT 1 FROM new_player_reward_claims WHERE user_id=? AND card_key=? AND claim_id=?)").bind(amount,user.id,user.id,cardKey,claimId),
+        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,?, 'new_player_reward',?,(SELECT balance FROM users WHERE id=?),? WHERE EXISTS(SELECT 1 FROM new_player_reward_claims WHERE user_id=? AND card_key=? AND claim_id=?)").bind(uid(),user.id,amount,user.id,"TK777 "+cardKey+" welcome reward",user.id,cardKey,claimId)
+      ]);
+      const claimed=await env.DB.prepare("SELECT amount FROM new_player_reward_claims WHERE user_id=? AND card_key=? AND claim_id=?").bind(user.id,cardKey,claimId).first();
+      if(!claimed)return json({error:"এই বোনাস কার্ডটি আগেই ক্লেইম করা হয়েছে"},409);
+      const balance=await env.DB.prepare("SELECT balance FROM users WHERE id=?").bind(user.id).first();
+      return json({ok:true,cardKey,amount:Number(claimed.amount),balance:Number(balance?.balance||0)});
+    }
+
     if(p==="/api/messages"&&method==="GET"){
       if(!user)return json({error:"লগইন করুন"},401);
       await ensureSchemaOnce('internal_messages', ensureInternalMessageSchema, env);
-      const tx=await env.DB.prepare("SELECT id,type,amount,note FROM tk_transactions WHERE user_id=? AND type IN ('coin_bonus','referral_bonus','referral_milestone_bonus','admin_adjustment','admin_balance_set','bonus','new_user_bonus','mission_bonus','withdrawal_refund') ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
+      const tx=await env.DB.prepare("SELECT id,type,amount,note FROM tk_transactions WHERE user_id=? AND type IN ('coin_bonus','signup_bonus','referral_bonus','referral_milestone_bonus','admin_adjustment','admin_balance_set','bonus','new_user_bonus','mission_bonus','withdrawal_refund') ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
       for(const t of(tx.results||[])){
         const n=Number(t.amount||0),reason=String(t.note||"");let title="অ্যাকাউন্ট আপডেট",body=reason||"আপনার অ্যাকাউন্টে পরিবর্তন হয়েছে।",type="info";
         if(["referral_bonus","referral_milestone_bonus"].includes(t.type)){title="রেফারেল বোনাস";body=n+" টাকা বোনাস যোগ হয়েছে। "+reason;type="bonus";}
-        else if(["coin_bonus","bonus","new_user_bonus","mission_bonus"].includes(t.type)){title="বোনাস পেয়েছেন";body=n+" টাকা বোনাস যোগ হয়েছে। "+reason;type="bonus";}
+        else if(["coin_bonus","signup_bonus","bonus","new_user_bonus","mission_bonus"].includes(t.type)){title=t.type==="signup_bonus"?"প্রথম রেজিস্ট্রেশন বোনাস":"বোনাস পেয়েছেন";body=t.type==="signup_bonus"?"অভিনন্দন! আপনি প্রথম রেজিস্ট্রেশন বোনাস হিসেবে "+n+" টাকা পেয়েছেন।":n+" টাকা বোনাস যোগ হয়েছে। "+reason;type="bonus";}
         else if(["admin_adjustment","admin_balance_set"].includes(t.type)){title="অ্যাডমিন ব্যালেন্স আপডেট";body=(n>=0?"+":"")+n+" টাকা ব্যালেন্স পরিবর্তন হয়েছে। কারণ: "+reason;type="balance";}
         else if(t.type==="withdrawal_refund"){title="উইথড্র রিফান্ড";body=n+" টাকা ব্যালেন্সে ফেরত দেওয়া হয়েছে।";type="balance";}
         await createInternalMessage(env,user.id,title,body,type,"transaction-"+t.id);
@@ -742,24 +911,67 @@ async function route(req, env) {
       await ensureSchemaOnce('referral', ensureReferralSchema, env);
       const code=await makeReferralCode(env,user.id);
       const stats=await env.DB.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN reward_paid=1 THEN 1 ELSE 0 END) AS qualified FROM referrals WHERE referrer_user_id=?").bind(user.id).first();
-      const rewards=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN type='referral_bonus' THEN amount ELSE 0 END),0) AS invitation,COALESCE(SUM(CASE WHEN type='referral_milestone_bonus' THEN amount ELSE 0 END),0) AS achievement,COALESCE(SUM(CASE WHEN type='deposit_rebate' THEN amount ELSE 0 END),0) AS deposit FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus','deposit_rebate')").bind(user.id).first();
+      const rewards=await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus')").bind(user.id).first();
       const config=await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('referral_threshold','referral_bonus')").all();
       const values=Object.fromEntries((config.results||[]).map(x=>[x.key,Number(x.value)]));
       const progress=await env.DB.prepare("SELECT COALESCE(SUM(turnover),0) AS turnover FROM referrals WHERE referrer_user_id=?").bind(user.id).first();
       const claimed=await env.DB.prepare("SELECT milestone FROM referral_milestone_claims WHERE user_id=?").bind(user.id).all();
       const claimedSet=new Set((claimed.results||[]).map(x=>Number(x.milestone)));
       const qualified=Number(stats?.qualified||0);
-      const milestones=Array.from({length:12},(_,i)=>({milestone:i+1,amount:108+i*200,claimed:claimedSet.has(i+1),available:qualified>=i+1}));
-      const earnings=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours') THEN amount ELSE 0 END),0) AS today,COALESCE(SUM(CASE WHEN date(created_at,'+6 hours')=date('now','+6 hours','-1 day') THEN amount ELSE 0 END),0) AS yesterday FROM tk_transactions WHERE user_id=? AND type IN ('referral_bonus','referral_milestone_bonus','deposit_rebate')").bind(user.id).first();
-       const leaderboard=await env.DB.prepare("SELECT CASE WHEN length(u.username)>4 THEN substr(u.username,1,2)||'***'||substr(u.username,-2) ELSE substr(u.username,1,1)||'***' END AS username,COUNT(r.referred_user_id) AS qualified,COALESCE(t.earned,0) AS earned FROM referrals r JOIN users u ON u.id=r.referrer_user_id LEFT JOIN (SELECT user_id,SUM(amount) AS earned FROM tk_transactions WHERE type IN ('referral_bonus','referral_milestone_bonus','deposit_rebate') GROUP BY user_id) t ON t.user_id=u.id WHERE r.reward_paid=1 GROUP BY r.referrer_user_id,u.username,t.earned ORDER BY qualified DESC,earned DESC LIMIT 10").all();
-       return json({code,total:Number(stats?.total||0),qualified,earned:Number(rewards?.invitation||0)+Number(rewards?.achievement||0)+Number(rewards?.deposit||0),invitationEarned:Number(rewards?.invitation||0),achievementEarned:Number(rewards?.achievement||0),depositEarned:Number(rewards?.deposit||0),turnover:Number(progress?.turnover||0),threshold:values.referral_threshold||2000,bonus:values.referral_bonus||108,milestones,todayEarned:Number(earnings?.today||0),yesterdayEarned:Number(earnings?.yesterday||0),leaderboard:leaderboard.results||[]});
+      const milestoneTiers=[{milestone:3,amount:30},{milestone:7,amount:40},{milestone:12,amount:50},{milestone:20,amount:100},{milestone:50,amount:300},{milestone:100,amount:500},{milestone:200,amount:1000},{milestone:500,amount:3000},{milestone:1000,amount:5000}];
+      const milestones=milestoneTiers.map(x=>({...x,claimed:claimedSet.has(x.milestone),available:qualified>=x.milestone}));
+      return json({code,total:Number(stats?.total||0),qualified,earned:Number(rewards?.total||0),turnover:Number(progress?.turnover||0),threshold:values.referral_threshold||2000,bonus:values.referral_bonus||108,milestones});
+    }
+    if (p === "/api/referral/records" && method === "GET") {
+      if (!user) return json({ error: "লগইন করুন" }, 401);
+      await ensureSchemaOnce('referral', ensureReferralSchema, env);
+      const type=String(url.searchParams.get("type")||"invitation").toLowerCase();
+      const start=String(url.searchParams.get("start")||"").slice(0,10);
+      const end=String(url.searchParams.get("end")||"").slice(0,10);
+      if ((start && !/^\d{4}-\d{2}-\d{2}$/.test(start)) || (end && !/^\d{4}-\d{2}-\d{2}$/.test(end))) return json({error:"সঠিক তারিখ নির্বাচন করুন"},400);
+      let rows=[];
+      if(type==="invitation"){
+        const clauses=["r.referrer_user_id=?","r.reward_paid=1"],args=[user.id];
+        if(start){clauses.push("date(r.created_at)>=date(?)");args.push(start);}
+        if(end){clauses.push("date(r.created_at)<=date(?)");args.push(end);}
+        const result=await env.DB.prepare("SELECT r.created_at,u.username,CAST((SELECT value FROM settings WHERE key='referral_bonus') AS INTEGER) AS amount FROM referrals r JOIN users u ON u.id=r.referred_user_id WHERE "+clauses.join(" AND ")+" ORDER BY r.created_at DESC LIMIT 200").bind(...args).all();
+        rows=result.results||[];
+      } else if(type==="achievement"){
+        const clauses=["c.user_id=?"],args=[user.id];
+        if(start){clauses.push("date(c.claimed_at)>=date(?)");args.push(start);}
+        if(end){clauses.push("date(c.claimed_at)<=date(?)");args.push(end);}
+        const result=await env.DB.prepare("SELECT c.claimed_at AS created_at,'Milestone '||c.milestone AS username,c.amount FROM referral_milestone_claims c WHERE "+clauses.join(" AND ")+" ORDER BY c.claimed_at DESC LIMIT 200").bind(...args).all();
+        rows=result.results||[];
+      } else if(type==="betting"){
+        await ensureSchemaOnce("rebate",ensureRebateSchema,env);
+        const clauses=["user_id=?"],args=[user.id];
+        if(start){clauses.push("date(created_at)>=date(?)");args.push(start);}
+        if(end){clauses.push("date(created_at)<=date(?)");args.push(end);}
+        const result=await env.DB.prepare("SELECT created_at,'Betting Rebate' AS username,amount_paisa/100.0 AS amount FROM rebate_claims WHERE "+clauses.join(" AND ")+" ORDER BY created_at DESC LIMIT 200").bind(...args).all();
+        rows=result.results||[];
+      }
+      return json({rows,total:rows.reduce((sum,row)=>sum+Number(row.amount||0),0)});
+    }
+    if (p === "/api/referral/invited" && method === "GET") {
+      if (!user) return json({ error: "লগইন করুন" }, 401);
+      await ensureSchemaOnce('referral', ensureReferralSchema, env);
+      const status=String(url.searchParams.get("status")||"all").toLowerCase();
+      const start=String(url.searchParams.get("start")||"").slice(0,10),end=String(url.searchParams.get("end")||"").slice(0,10);
+      const clauses=["r.referrer_user_id=?"],args=[user.id];
+      if(status==="qualified")clauses.push("r.reward_paid=1");else if(status==="unqualified")clauses.push("r.reward_paid=0");
+      if(start){if(!/^\d{4}-\d{2}-\d{2}$/.test(start))return json({error:"সঠিক তারিখ নির্বাচন করুন"},400);clauses.push("date(r.created_at)>=date(?)");args.push(start);}
+      if(end){if(!/^\d{4}-\d{2}-\d{2}$/.test(end))return json({error:"সঠিক তারিখ নির্বাচন করুন"},400);clauses.push("date(r.created_at)<=date(?)");args.push(end);}
+      const result=await env.DB.prepare("SELECT r.created_at,u.username,r.reward_paid,r.turnover FROM referrals r JOIN users u ON u.id=r.referred_user_id WHERE "+clauses.join(" AND ")+" ORDER BY r.created_at DESC LIMIT 200").bind(...args).all();
+      const month=await env.DB.prepare("SELECT COUNT(*) AS count FROM referrals WHERE referrer_user_id=? AND strftime('%Y-%m',created_at,'+6 hours')=strftime('%Y-%m','now','+6 hours')").bind(user.id).first();
+      return json({rows:result.results||[],currentMonth:Number(month?.count||0)});
     }
     if (p === "/api/referral/claim" && method === "POST") {
       if (!user) return json({ error: "লগইন করুন" }, 401);
       await ensureSchemaOnce('referral', ensureReferralSchema, env);
       const body=await req.json(),milestone=Number(body.milestone);
-      if(!Number.isInteger(milestone)||milestone<1||milestone>12)return json({error:"সঠিক বোনাস ধাপ নির্বাচন করুন"},400);
-      const amount=108+(milestone-1)*200;
+      const milestoneAmounts={3:30,7:40,12:50,20:100,50:300,100:500,200:1000,500:3000,1000:5000};
+      if(!Object.prototype.hasOwnProperty.call(milestoneAmounts,String(milestone)))return json({error:"সঠিক বোনাস ধাপ নির্বাচন করুন"},400);
+      const amount=milestoneAmounts[milestone];
       const result=await env.DB.batch([
         env.DB.prepare("INSERT OR IGNORE INTO referral_milestone_claims(user_id,milestone,amount) SELECT ?,?,? WHERE (SELECT COUNT(*) FROM referrals WHERE referrer_user_id=? AND reward_paid=1)>=?").bind(user.id,milestone,amount,user.id,milestone),
         env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(amount,user.id),
@@ -792,8 +1004,9 @@ async function route(req, env) {
 
     if (p === "/api/demo-deposits" && method === "GET" && user) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN received_amount REAL NOT NULL DEFAULT 0").run(); } catch (e) {}
-      const rows = await env.DB.prepare("SELECT id,method,amount,received_amount,demo_reference,status,created_at FROM demo_deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all();
+      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN payment_channel TEXT NOT NULL DEFAULT ''").run(); } catch (_) {}
+      for (const col of ["received_amount REAL NOT NULL DEFAULT 0","handling_fee REAL NOT NULL DEFAULT 0","bonus_amount REAL NOT NULL DEFAULT 0","received_time TEXT","promotions TEXT NOT NULL DEFAULT ''","remarks TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN "+col).run(); } catch (_) {} }
+      const rows = await env.DB.prepare("SELECT id,method,amount,demo_reference,payment_channel,status,created_at,CASE WHEN status='accepted' THEN received_amount ELSE NULL END AS received_amount,CASE WHEN status='accepted' THEN handling_fee ELSE NULL END AS handling_fee,CASE WHEN status='accepted' THEN bonus_amount ELSE NULL END AS bonus_amount,CASE WHEN status='accepted' THEN received_time ELSE NULL END AS received_time,CASE WHEN status='accepted' THEN promotions ELSE NULL END AS promotions,CASE WHEN status='accepted' THEN remarks ELSE NULL END AS remarks FROM demo_deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all();
       return json({ requests: rows.results || [] });
     }
 
@@ -803,12 +1016,39 @@ async function route(req, env) {
       const methodName = String(body.method || "");
       const amount = Number(body.amount);
       const ref = String(body.demo_reference || "");
-      if (!["bKash", "Nagad", "Rocket"].includes(methodName) || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000 || !/^[A-Za-z0-9_-]{3,80}$/.test(ref)) {
+      if (!["bKash", "Nagad", "Rocket", "Nagad Send Money", "Nagad VIP Cash Out", "bKash VIP Cash Out", "bKash Send Money", "USDT-TRC20"].includes(methodName) || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000 || !/^[A-Za-z0-9_-]{3,80}$/.test(ref)) {
         return json({ error: "সঠিক ডিপজিট তথ্য দিন" }, 400);
       }
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-      await env.DB.prepare("INSERT INTO demo_deposits(id,user_id,method,amount,demo_reference) VALUES(?,?,?,?,?)").bind(uid(), user.id, methodName, amount, ref).run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,payment_channel TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN payment_channel TEXT NOT NULL DEFAULT ''").run(); } catch (_) {}
+      for (const col of ["received_amount REAL NOT NULL DEFAULT 0","handling_fee REAL NOT NULL DEFAULT 0","bonus_amount REAL NOT NULL DEFAULT 0","received_time TEXT","promotions TEXT NOT NULL DEFAULT ''","remarks TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN "+col).run(); } catch (_) {} }
+      const channel = String(body.channel || "").slice(0,100);
+      const duplicate = await env.DB.prepare("SELECT id FROM demo_deposits WHERE lower(trim(demo_reference))=lower(trim(?)) LIMIT 1").bind(ref).first();
+      if (duplicate) return json({ error: "এই TrxID নম্বরটি আগে জমা দেওয়া হয়েছে। অন্য TrxID দিন।" }, 409);
+      await env.DB.prepare("INSERT INTO demo_deposits(id,user_id,method,amount,demo_reference,payment_channel) VALUES(?,?,?,?,?,?)").bind(uid(), user.id, methodName, amount, ref, channel).run();
       return json({ ok: true });
+    }
+
+    if (p === "/api/withdraw-turnover" && method === "GET") {
+      if (!user) return json({ error: "লগইন করুন" }, 401);
+      await ensureSchemaOnce("rebate", ensureRebateSchema, env);
+      await applyMaturedDepositTurnover(env,user.id);
+      const row = await env.DB.prepare("SELECT required_total,completed_total FROM deposit_turnovers WHERE user_id=?").bind(user.id).first();
+      const bonus = await env.DB.prepare("SELECT required_turnover,completed_turnover FROM signup_bonus_turnovers WHERE user_id=?").bind(user.id).first();
+      const depositRequired = Math.max(0, Number(row?.required_total || 0));
+      const depositCompleted = Math.min(depositRequired, Math.max(0, Number(row?.completed_total || 0)));
+      const bonusRequired = Math.max(0, Number(bonus?.required_turnover || 0));
+      const bonusCompleted = Math.min(bonusRequired, Math.max(0, Number(bonus?.completed_turnover || 0)));
+      const required = depositRequired + bonusRequired;
+      const completed = depositCompleted + bonusCompleted;
+      const remaining = Math.max(0, required - completed);
+      return json({
+        gameType: "General",
+        required: Number(required.toFixed(2)),
+        completed: Number(completed.toFixed(2)),
+        remaining: Number(remaining.toFixed(2)),
+        isComplete: remaining <= 0.009
+      });
     }
 
     if (p === "/api/withdraw-requests" && method === "GET" && user) {
@@ -819,7 +1059,7 @@ async function route(req, env) {
       try {
         await env.DB.prepare("ALTER TABLE demo_withdrawals ADD COLUMN wallet_number TEXT NOT NULL DEFAULT ''").run();
       } catch (e) {}
-      const rows = await env.DB.prepare("SELECT id,method,amount,wallet_number,status,created_at FROM demo_withdrawals WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all();
+      const rows = await env.DB.prepare("SELECT id,method,amount,wallet_number,status,reject_reason,created_at FROM demo_withdrawals WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all();
       return json({ requests: rows.results || [] });
     }
 
@@ -828,19 +1068,19 @@ async function route(req, env) {
       const body = await req.json();
       const methodName = String(body.method || "").replace(/^Demo\s+/i, "");
       const amount = Number(body.amount);
-      await env.DB.prepare("ALTER TABLE users ADD COLUMN wallet_number TEXT NOT NULL DEFAULT ''").run().catch(() => {});
-      const savedWallet=await env.DB.prepare("SELECT wallet_number FROM users WHERE id=?").bind(user.id).first();
-      const walletNumber=String(savedWallet?.wallet_number||"");
-      if(!walletNumber)return json({error:"আগে ওয়ালেট নম্বর একবার সেট করুন"},400);
+      const walletNumber=String(body.walletNumber||"").replace(/\D/g,"");
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS bank_accounts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,slot INTEGER NOT NULL,method TEXT NOT NULL,number TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,slot))").run();
+      const savedAccount=await env.DB.prepare("SELECT number FROM bank_accounts WHERE user_id=? AND method=? AND number=? LIMIT 1").bind(user.id,methodName,walletNumber).first();
+      if(!savedAccount)return json({error:"Bank Account থেকে সঠিক সংরক্ষিত নম্বর নির্বাচন করুন"},400);
       await env.DB.prepare("ALTER TABLE users ADD COLUMN withdraw_password_hash TEXT NOT NULL DEFAULT ''").run().catch(() => {});
       await env.DB.prepare("ALTER TABLE users ADD COLUMN withdraw_password_salt TEXT NOT NULL DEFAULT ''").run().catch(() => {});
       await env.DB.prepare("ALTER TABLE users ADD COLUMN withdraw_password_attempts INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
       await env.DB.prepare("ALTER TABLE users ADD COLUMN withdraw_password_locked_until INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
       const passRow=await env.DB.prepare("SELECT withdraw_password_hash,withdraw_password_salt,withdraw_password_attempts,withdraw_password_locked_until FROM users WHERE id=?").bind(user.id).first();
-      if(!passRow?.withdraw_password_hash)return json({error:"আগে ৬ সংখ্যার উইথড্র পাসওয়ার্ড সেট করুন"},400);
+      if(!passRow?.withdraw_password_hash)return json({error:"আগে উইথড্র পাসওয়ার্ড সেট করুন"},400);
       if(Number(passRow.withdraw_password_locked_until||0)>Date.now())return json({error:"অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।"},429);
       const withdrawPassword=String(body.withdrawPassword||"");
-      if(!/^\d{6}$/.test(withdrawPassword))return json({error:"সঠিক ৬ সংখ্যার উইথড্র পাসওয়ার্ড দিন"},400);
+      if(!/^\d{6,50}$/.test(withdrawPassword))return json({error:"নিম্ন ৬ টি পাসওয়ার্ড দিন"},400);
       const candidateHash=await passHash(withdrawPassword,String(passRow.withdraw_password_salt||""));
       if(candidateHash!==String(passRow.withdraw_password_hash)){
         await env.DB.prepare("UPDATE users SET withdraw_password_attempts=withdraw_password_attempts+1,withdraw_password_locked_until=CASE WHEN withdraw_password_attempts+1>=5 THEN ? ELSE withdraw_password_locked_until END WHERE id=?").bind(Date.now()+15*60*1000,user.id).run();
@@ -849,6 +1089,24 @@ async function route(req, env) {
       await env.DB.prepare("UPDATE users SET withdraw_password_attempts=0,withdraw_password_locked_until=0 WHERE id=?").bind(user.id).run();
       if (!["bKash", "Nagad", "Rocket"].includes(methodName) || !Number.isSafeInteger(amount) || amount < 1 || amount > 10000000) {
         return json({ error: "সঠিক Withdrawal তথ্য দিন" }, 400);
+      }
+      const methodKey=methodName==='bKash'?'bkash':methodName==='Nagad'?'nagad':'rocket';
+      const minWithdrawSetting = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind("minimum_withdraw_amount_"+methodKey).first();
+      const legacyMinWithdrawSetting = await env.DB.prepare("SELECT value FROM settings WHERE key='minimum_withdraw_amount'").first();
+      const minimumWithdrawAmount = Math.max(1,Math.min(10000000,Number(minWithdrawSetting?.value)||Number(legacyMinWithdrawSetting?.value)||100));
+      if (amount < minimumWithdrawAmount) return json({error:"সর্বনিম্ন Withdrawal Amount "+minimumWithdrawAmount+" টাকা।"} ,400);
+      await ensureSchemaOnce("rebate", ensureRebateSchema, env);
+      await applyMaturedDepositTurnover(env,user.id);
+      const turnover=await env.DB.prepare("SELECT required_total,completed_total FROM deposit_turnovers WHERE user_id=?").bind(user.id).first();
+      const bonusTurnover=await env.DB.prepare("SELECT required_turnover,completed_turnover FROM signup_bonus_turnovers WHERE user_id=?").bind(user.id).first();
+      const depositRemaining=Math.max(0,Number(turnover?.required_total||0)-Number(turnover?.completed_total||0));
+      const bonusRemaining=Math.max(0,Number(bonusTurnover?.required_turnover||0)-Number(bonusTurnover?.completed_turnover||0));
+      const turnoverRemaining=depositRemaining+bonusRemaining;
+      if(turnoverRemaining>0.009){
+        const message=bonusRemaining>0.009
+          ? "নতুন প্লেয়ার বোনাসের টার্নওভার সম্পন্ন হয়নি। বাকি "+bonusRemaining.toFixed(2)+" টাকা।"
+          : "ডিপোজিট টার্নওভার সম্পন্ন হয়নি। বাকি "+depositRemaining.toFixed(2)+" টাকা।";
+        return json({error:message,turnoverRemaining,bonusRemaining,depositRemaining},400);
       }
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_withdrawals (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT)").run();
       try {
@@ -894,39 +1152,73 @@ async function route(req, env) {
     }
 
 
+    if (p === "/api/admin/withdrawal-accounts" && method === "GET") {
+      if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
+      const q=String(url.searchParams.get("q")||"").replace(/\D/g,"").slice(0,20);
+      if(q.length<3)return json({error:"কমপক্ষে ৩টি সংখ্যা দিয়ে ইউজার সার্চ করুন"},400);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS bank_accounts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,slot INTEGER NOT NULL,method TEXT NOT NULL,number TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,slot))").run();
+      const rows=await env.DB.prepare("SELECT u.id AS user_id,u.username,u.email,u.username AS phone,b.id,b.method,b.number,b.created_at FROM users u LEFT JOIN bank_accounts b ON b.user_id=u.id WHERE u.username LIKE ? OR u.email LIKE ? ORDER BY u.created_at DESC,b.slot ASC LIMIT 200").bind("%"+q+"%","%"+q+"%").all();
+      const grouped=new Map();
+      for(const row of rows.results||[]){
+        if(!grouped.has(row.user_id))grouped.set(row.user_id,{id:row.user_id,username:row.username,phone:row.phone,accounts:[]});
+        if(row.id)grouped.get(row.user_id).accounts.push({id:row.id,method:row.method,number:row.number,created_at:row.created_at});
+      }
+      return json({users:Array.from(grouped.values())});
+    }
+    if (p === "/api/admin/withdrawal-accounts" && method === "POST") {
+      if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
+      const body=await req.json(),id=String(body.id||"").trim();
+      if(!id||id.length>128)return json({error:"সঠিক Wallet ID প্রয়োজন"},400);
+      const result=await env.DB.prepare("DELETE FROM bank_accounts WHERE id=?").bind(id).run();
+      if(!result.meta?.changes)return json({error:"নাম্বারটি পাওয়া যায়নি বা আগে ডিলেট হয়েছে"},404);
+      return json({ok:true});
+    }
+
     if (p === "/api/bank-accounts" && method === "GET") {
       if (!user) return json({ error: "লগইন করুন" }, 401);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS bank_accounts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,slot INTEGER NOT NULL,method TEXT NOT NULL,number TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,slot))").run();
-      const rows=await env.DB.prepare("SELECT method,number,slot FROM bank_accounts WHERE user_id=? ORDER BY slot ASC").bind(user.id).all();
+      const rows=await env.DB.prepare("SELECT method,number,slot,created_at FROM bank_accounts WHERE user_id=? ORDER BY slot ASC").bind(user.id).all();
       return json({accounts:rows.results||[]});
     }
     if (p === "/api/bank-accounts" && method === "POST") {
       if (!user) return json({ error: "লগইন করুন" }, 401);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS bank_accounts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,slot INTEGER NOT NULL,method TEXT NOT NULL,number TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,slot))").run();
       const body=await req.json(),methodName=String(body.method||""),number=String(body.number||"").replace(/\D/g,"");
-      if(!["bKash","Nagad","Rocket"].includes(methodName)||!/^01[3-9]\d{8}$/.test(number))return json({error:"সঠিক পেমেন্ট পদ্ধতি ও ১১ সংখ্যার নম্বর দিন"},400);
-      const result=await env.DB.prepare("INSERT INTO bank_accounts(id,user_id,slot,method,number) SELECT ?,?,COALESCE(MAX(slot),0)+1,?,? FROM bank_accounts WHERE user_id=? HAVING COUNT(*)<5").bind(uid(),user.id,methodName,number,user.id).run();
-      if(!result.meta?.changes)return json({error:"সর্বোচ্চ ৫টি নম্বর যোগ করা যাবে"},409);
-      const rows=await env.DB.prepare("SELECT method,number,slot FROM bank_accounts WHERE user_id=? ORDER BY slot ASC").bind(user.id).all();
+      if(!["bKash","Nagad","Rocket"].includes(methodName)||!/^01[3-9]\d{8}$/.test(number))return json({error:"সঠিক ১১ সংখ্যার বাংলাদেশি নম্বর দিন"},400);
+      const duplicateWallet=await env.DB.prepare("SELECT 1 AS found FROM bank_accounts WHERE number=? AND method=? LIMIT 1").bind(number,methodName).first();
+      if(duplicateWallet)return json({error:"এই নাম্বারটি এই ওয়ালেটে আগে থেকেই যুক্ত আছে। অন্য ওয়ালেট পদ্ধতি ব্যবহার করুন।"},409);
+      const result=await env.DB.prepare("INSERT INTO bank_accounts(id,user_id,slot,method,number) SELECT ?,?,COALESCE(MAX(slot),0)+1,?,? FROM bank_accounts WHERE user_id=? AND NOT EXISTS (SELECT 1 FROM bank_accounts WHERE number=? AND method=?) HAVING COUNT(*)<5").bind(uid(),user.id,methodName,number,user.id,number,methodName).run();
+      if(!result.meta?.changes){
+        const duplicateAfterCheck=await env.DB.prepare("SELECT 1 AS found FROM bank_accounts WHERE number=? AND method=? LIMIT 1").bind(number,methodName).first();
+        if(duplicateAfterCheck)return json({error:"এই নাম্বারটি এই ওয়ালেটে আগে থেকেই যুক্ত আছে। অন্য ওয়ালেট পদ্ধতি ব্যবহার করুন।"},409);
+        return json({error:"সর্বোচ্চ ৫টি নাম্বার যোগ করা যাবে। নতুন নাম্বার যোগ করতে একটি পুরোনো নাম্বার ডিলিট করুন।"},400);
+      }
+      const rows=await env.DB.prepare("SELECT method,number,slot,created_at FROM bank_accounts WHERE user_id=? ORDER BY slot ASC").bind(user.id).all();
       return json({ok:true,accounts:rows.results||[]});
     }
 
     if (p === "/api/me") {
-      return user
-        ? json({ user })
-        : json({ error: "লগইন করুন" }, 401);
+      if (!user) return json({ error: "লগইন করুন" }, 401);
+      const successfulDeposit = await env.DB.prepare(
+        "SELECT 1 AS found FROM tk_transactions WHERE user_id=? AND type='deposit' AND status='completed' LIMIT 1"
+      ).bind(user.id).first();
+      return json({ user: { ...user, has_successful_deposit: !!successfulDeposit } });
     }
     if (p === "/api/account/profile" && user && method === "GET") {
       for (const [c,d] of [["display_name","TEXT NOT NULL DEFAULT ''"],["gmail","TEXT NOT NULL DEFAULT ''"]]) await env.DB.prepare("ALTER TABLE users ADD COLUMN "+c+" "+d).run().catch(()=>{});
       const profile=await env.DB.prepare("SELECT username,display_name,gmail FROM users WHERE id=?").bind(user.id).first();
-      const totals=await env.DB.prepare("SELECT COALESCE(SUM(bet_amount),0) AS turnover FROM game_rounds WHERE user_id=? AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')").bind(user.id).first();
-      const deposit=await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS amount FROM tk_transactions WHERE user_id=? AND type='deposit' AND status='completed' AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')").bind(user.id).first();
-      const vipRow=await env.DB.prepare("SELECT value FROM settings WHERE key='vip_tiers'").first();
-      const defaults=[{level:1,deposit:1000,turnover:5000},{level:2,deposit:5000,turnover:20000},{level:3,deposit:15000,turnover:50000},{level:4,deposit:50000,turnover:150000}];
-      let tiers=defaults;try{if(vipRow?.value)tiers=JSON.parse(vipRow.value);}catch{}
-      const turnover=Number(totals?.turnover||0),depositAmount=Number(deposit?.amount||0),gmail=String(profile?.gmail||"");
-      const vip=tiers.filter(t=>depositAmount>=Number(t.deposit||0)&&turnover>=Number(t.turnover||0)).sort((a,b)=>Number(b.level)-Number(a.level))[0];
-      return json({profile:{phone:profile?.username||"",display_name:profile?.display_name||"",gmail_masked:gmail?"***"+gmail.slice(-3):"",turnover,vip_level:Number(vip?.level||0)}});
+      const [allTotals,monthTotals,depositTotals,rawVip]=await Promise.all([
+        env.DB.prepare("SELECT COALESCE((SELECT SUM(bet_amount) FROM game_rounds WHERE user_id=?),0)+COALESCE((SELECT SUM(bet_amount) FROM crash_rounds WHERE user_id=?),0) AS turnover").bind(user.id,user.id).first(),
+        env.DB.prepare("SELECT COALESCE((SELECT SUM(bet_amount) FROM game_rounds WHERE user_id=? AND strftime('%Y-%m',created_at,'+6 hours')=strftime('%Y-%m','now','+6 hours')),0)+COALESCE((SELECT SUM(bet_amount) FROM crash_rounds WHERE user_id=? AND strftime('%Y-%m',created_at,'+6 hours')=strftime('%Y-%m','now','+6 hours')),0) AS turnover").bind(user.id,user.id).first(),
+        env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS deposits FROM tk_transactions WHERE user_id=? AND type='deposit' AND status='completed' AND strftime('%Y-%m',created_at,'+6 hours')=strftime('%Y-%m','now','+6 hours')").bind(user.id).first(),
+        env.DB.prepare("SELECT value FROM settings WHERE key='vip_tiers'").first()
+      ]);
+      const defaults=[{level:1,name:"Silver",deposit:50000,turnover:0},{level:2,name:"Gold",deposit:150000,turnover:0},{level:3,name:"Platinum",deposit:500000,turnover:0},{level:4,name:"Diamond",deposit:2000000,turnover:0}];
+      let tiers=defaults;try{const parsed=JSON.parse(String(rawVip?.value||""));if(Array.isArray(parsed)&&parsed.length===4)tiers=parsed;}catch{}
+      const deposits=Number(depositTotals?.deposits||0),monthlyTurnover=Number(monthTotals?.turnover||0);
+      let vipLevel=0;for(const tier of tiers){if(Number(tier.deposit)>0&&Number(tier.turnover)>0&&deposits>=Number(tier.deposit)&&monthlyTurnover>=Number(tier.turnover))vipLevel=Number(tier.level);}
+      const nextTier=tiers.find(t=>Number(t.level)===vipLevel+1)||null,gmail=String(profile?.gmail||"");
+      return json({profile:{phone:profile?.username||"",display_name:profile?.display_name||"",gmail_masked:gmail?"***"+gmail.slice(-3):"",turnover:Number(allTotals?.turnover||0),monthly_turnover:monthlyTurnover,monthly_deposit:deposits,vip_level:vipLevel,vip_tiers:tiers,next_vip:nextTier}});
     }
     if (p === "/api/security/profile" && user && method === "GET") {
       for (const [c,d] of [["display_name","TEXT NOT NULL DEFAULT ''"],["whatsapp_number","TEXT NOT NULL DEFAULT ''"],["facebook_url","TEXT NOT NULL DEFAULT ''"],["gmail","TEXT NOT NULL DEFAULT ''"]]) await env.DB.prepare("ALTER TABLE users ADD COLUMN "+c+" "+d).run().catch(()=>{});
@@ -958,7 +1250,7 @@ async function route(req, env) {
     }
     if (p === "/api/security/withdraw-password" && user && method === "POST") {
       for (const [c,d] of [["withdraw_password_hash","TEXT NOT NULL DEFAULT ''"],["withdraw_password_salt","TEXT NOT NULL DEFAULT ''"],["withdraw_password_attempts","INTEGER NOT NULL DEFAULT 0"],["withdraw_password_locked_until","INTEGER NOT NULL DEFAULT 0"]]) await env.DB.prepare("ALTER TABLE users ADD COLUMN "+c+" "+d).run().catch(()=>{});
-      const b=await req.json(),old=String(b.oldPassword||""),next=String(b.newPassword||"");if(!/^[0-9]{6}$/.test(old)||!/^[0-9]{6}$/.test(next))return json({error:"বর্তমান ও নতুন ৬ সংখ্যার পাসওয়ার্ড দিন"},400);
+      const b=await req.json(),old=String(b.oldPassword||""),next=String(b.newPassword||"");if(!/^[0-9]{6,50}$/.test(old)||!/^[0-9]{6,50}$/.test(next))return json({error:"নিম্ন ৬ টি পাসওয়ার্ড দিন"},400);
       const row=await env.DB.prepare("SELECT withdraw_password_hash,withdraw_password_salt,withdraw_password_locked_until FROM users WHERE id=?").bind(user.id).first();if(!row?.withdraw_password_hash)return json({error:"আগে Withdrawal পেজ থেকে একটি উইথড্র পাসওয়ার্ড সেট করুন"},400);
       if(Number(row.withdraw_password_locked_until||0)>Date.now())return json({error:"অনেকবার ভুল হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।"},429);
       if(await passHash(old,String(row.withdraw_password_salt||""))!==String(row.withdraw_password_hash)){await env.DB.prepare("UPDATE users SET withdraw_password_attempts=withdraw_password_attempts+1,withdraw_password_locked_until=CASE WHEN withdraw_password_attempts+1>=5 THEN ? ELSE withdraw_password_locked_until END WHERE id=?").bind(Date.now()+15*60*1000,user.id).run();return json({error:"বর্তমান উইথড্র পাসওয়ার্ড সঠিক নয়"},401);}
@@ -991,7 +1283,7 @@ async function route(req, env) {
       await env.DB.prepare("ALTER TABLE users ADD COLUMN withdraw_password_attempts INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
       await env.DB.prepare("ALTER TABLE users ADD COLUMN withdraw_password_locked_until INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
       const body=await req.json(),password=String(body.password||"");
-      if(!/^\d{6}$/.test(password))return json({error:"ঠিক ৬ সংখ্যার পাসওয়ার্ড দিন"},400);
+      if(!/^\d{6,50}$/.test(password))return json({error:"নিম্ন ৬ টি পাসওয়ার্ড দিন"},400);
       const existing=await env.DB.prepare("SELECT withdraw_password_hash FROM users WHERE id=?").bind(user.id).first();
       if(existing?.withdraw_password_hash)return json({error:"উইথড্র পাসওয়ার্ড আগে থেকেই সেট করা আছে।"},409);
       const salt=uid(),passwordHash=await passHash(password,salt);
@@ -1047,7 +1339,7 @@ async function route(req, env) {
 
     if (p === "/api/support-settings" && method === "GET") {
       const rows = await env.DB.prepare(
-        "SELECT key,value FROM settings WHERE key IN ('support_telegram_username','support_telegram_image_url','payment_image_bkash','payment_image_nagad','payment_image_rocket','demo_payment_image_bkash','demo_payment_image_nagad','demo_payment_image_rocket','withdraw_button_image_bkash','withdraw_button_image_nagad','withdraw_button_image_rocket','display_number','number_bkash','number_nagad','number_rocket','demo_number_bkash','demo_number_nagad','demo_number_rocket','withdraw_ids_bkash','withdraw_ids_nagad','withdraw_ids_rocket','deposit_content','withdraw_content')"
+        "SELECT key,value FROM settings WHERE key IN ('support_telegram_username','support_telegram_image_url','payment_image_bkash','payment_image_nagad','payment_image_rocket','demo_payment_image_bkash','demo_payment_image_nagad','demo_payment_image_rocket','withdraw_button_image_bkash','withdraw_button_image_nagad','withdraw_button_image_rocket','display_number','number_bkash','number_nagad','number_rocket','demo_number_bkash','demo_number_nagad','demo_number_rocket','withdraw_ids_bkash','withdraw_ids_nagad','withdraw_ids_rocket','withdraw_demo_ids_bkash','withdraw_demo_ids_nagad','withdraw_demo_ids_rocket','deposit_content','withdraw_content','minimum_withdraw_amount','minimum_withdraw_amount_bkash','minimum_withdraw_amount_nagad','minimum_withdraw_amount_rocket','deposit_page_settings')"
       ).all();
       const values = Object.fromEntries((rows.results || []).map(r => [r.key, r.value]));
       const image = String(values.support_telegram_image_url || "");
@@ -1092,8 +1384,26 @@ async function route(req, env) {
           nagad: parseRefIds(values.withdraw_ids_nagad, "NAGAD-01"),
           rocket: parseRefIds(values.withdraw_ids_rocket, "ROCKET-01")
         },
+        withdraw_demo_ids: {
+          bkash: parseRefIds(values.withdraw_demo_ids_bkash || values.withdraw_ids_bkash, "DEMO-BKASH-01"),
+          nagad: parseRefIds(values.withdraw_demo_ids_nagad || values.withdraw_ids_nagad, "DEMO-NAGAD-01"),
+          rocket: parseRefIds(values.withdraw_demo_ids_rocket || values.withdraw_ids_rocket, "DEMO-ROCKET-01")
+        },
         deposit_content: parseDepositContent(values.deposit_content),
-        withdraw_content: parseWithdrawContent(values.withdraw_content)
+        deposit_page_settings: (()=>{try{const x=JSON.parse(String(values.deposit_page_settings||'{}'));return x&&typeof x==='object'?x:null;}catch{return null;}})(),
+        withdraw_content: parseWithdrawContent(values.withdraw_content),
+        minimum_withdraw_amount: Math.max(1,Math.min(10000000,Number(values.minimum_withdraw_amount)||100)),
+        withdrawal_limits: {
+          bkash: Math.max(1,Math.min(10000000,Number(values.minimum_withdraw_amount_bkash)||Number(values.minimum_withdraw_amount)||100)),
+          nagad: Math.max(1,Math.min(10000000,Number(values.minimum_withdraw_amount_nagad)||Number(values.minimum_withdraw_amount)||100)),
+          rocket: Math.max(1,Math.min(10000000,Number(values.minimum_withdraw_amount_rocket)||Number(values.minimum_withdraw_amount)||100))
+        },
+        withdraw_amount_placeholder: String((parseWithdrawContent(values.withdraw_content).fields||{}).amountPlaceholder||'100 ~ 15,000').slice(0,80),
+        withdrawal_amount_placeholders: {
+          bkash: String((parseWithdrawContent(values.withdraw_content).fields||{}).amountPlaceholderBkash||(parseWithdrawContent(values.withdraw_content).fields||{}).amountPlaceholder||'100 ~ 15,000').slice(0,80),
+          nagad: String((parseWithdrawContent(values.withdraw_content).fields||{}).amountPlaceholderNagad||(parseWithdrawContent(values.withdraw_content).fields||{}).amountPlaceholder||'100 ~ 15,000').slice(0,80),
+          rocket: String((parseWithdrawContent(values.withdraw_content).fields||{}).amountPlaceholderRocket||(parseWithdrawContent(values.withdraw_content).fields||{}).amountPlaceholder||'100 ~ 15,000').slice(0,80)
+        }
       });
     }
 
@@ -1118,6 +1428,8 @@ async function route(req, env) {
     }
 
     if (p === "/api/categories" && method === "GET") {
+      await env.DB.prepare("UPDATE games SET category_id='slots' WHERE category_id='jili-demo'").run();
+      await env.DB.prepare("DELETE FROM categories WHERE id='jili-demo'").run();
       const rows = await env.DB.prepare(`
         SELECT * FROM categories
         WHERE active=1
@@ -1134,17 +1446,13 @@ async function route(req, env) {
         WHERE id='super-ace' AND sort_order=2
       `).run();
 
+      // Keep the ten games previously displayed immediately after Super Ace hidden.
+      // Their round/history records remain intact; Aviator and Super Ace are untouched.
+      await env.DB.prepare(
+        "UPDATE games SET active=0 WHERE id IN ('gold-mines','plinko','classic-dice','royal-coinflip','european-roulette','blackjack-21','baccarat','diamond-slots','fortune-wheel','royal-keno')"
+      ).run();
+
       const miniGames = [
-        ["gold-mines", "Gold Mines", "slots", 4],
-        ["plinko", "Plinko", "slots", 5],
-        ["classic-dice", "Classic Dice", "hot", 6],
-        ["royal-coinflip", "Royal Coinflip", "hot", 7],
-        ["european-roulette", "European Roulette", "live", 8],
-        ["blackjack-21", "Blackjack 21", "poker", 9],
-        ["baccarat", "Baccarat", "live", 10],
-        ["diamond-slots", "Diamond Slots", "slots", 11],
-        ["fortune-wheel", "Fortune Wheel", "lottery", 12],
-        ["royal-keno", "Royal Keno", "lottery", 13],
         ["live-roulette", "Live Roulette", "live", 14],
         ["live-blackjack", "Live Blackjack", "live", 15],
         ["live-baccarat", "Live Baccarat", "live", 16],
@@ -1165,6 +1473,227 @@ async function route(req, env) {
           (id,name,category_id,image_url,game_type,sort_order)
           VALUES(?,?,?,'',?,?)
         `).bind(id, name, category, gameType || "minigame", order).run();
+      }
+
+      // Official JILI free-demo pages. These remain standalone demos and are grouped under Slot > JILI.
+      await env.DB.prepare("UPDATE games SET category_id='slots' WHERE category_id='jili-demo'").run();
+      await env.DB.prepare("DELETE FROM categories WHERE id='jili-demo'").run();
+      // Official game artwork thumbnails linked from each game's DemoJoy detail page.
+      // The game cards already render games.image_url, so no UI redesign is needed.
+      const providerDemoArtwork = (providerId, gamePageUrl) => {
+        const folders = {
+          "pg-soft": "pg-demo",
+          "pragmatic": "pp-demo",
+          "yellow-bat": "yellowbat-demo",
+          "habanero": "habanero-demo",
+          "jdb": "jdb-demo",
+          "hacksaw": "hacksaw-demo",
+          "funky": "funkygames-demo"
+        };
+        const folder = folders[providerId];
+        if (!folder) return "";
+        try {
+          const parts = new URL(gamePageUrl).pathname.split("/").filter(Boolean);
+          const slug = parts[parts.length - 1];
+          if (!slug) return "";
+          const extension = providerId === "pg-soft" ? "png" : "webp";
+          return `https://demojoy.com/${folder}/${slug}.${extension}`;
+        } catch {
+          return "";
+        }
+      };
+      const jiliDemoArtwork = (gameId) => {
+        const slug = gameId === "jili-feng-shen" ? "fengshen" : gameId.replace(/^jili-/, "");
+        const webpArtwork = new Set(["jili-jackpot-fishing-2"]);
+        const extension = webpArtwork.has(gameId) ? "webp" : "png";
+        return `https://demojoy.com/jili-demo/${slug}.${extension}`;
+      };
+
+      const jiliDemoGames = [
+        ["jili-fortune-gems","Fortune Gems","https://jiligames.com/PlusIntro/109?showGame=true",101],
+        ["jili-fortune-gems-2","Fortune Gems 2","https://jiligames.com/PlusIntro/223?showGame=true",102],
+        ["jili-fortune-gems-3","Fortune Gems 3","https://jiligames.com/PlusIntro/300?showGame=true",103],
+        ["jili-golden-empire","Golden Empire","https://jiligames.com/PlusIntro/103?showGame=true",104],
+        ["jili-golden-empire-2","Golden Empire 2","https://jiligames.com/PlusIntro/424?showGame=true",105],
+        ["jili-boxing-king","Boxing King","https://jiligames.com/PlusIntro/77?showGame=true",106],
+        ["jili-money-coming","Money Coming","https://jiligames.com/PlusIntro/51?showGame=true",107],
+        ["jili-money-coming-2","Money Coming 2","https://jiligames.com/PlusIntro/543?showGame=true",108],
+        ["jili-chin-shi-huang","Chin Shi Huang","https://jiligames.com/PlusIntro/2?showGame=true",109],
+        ["jili-fortune-tree","Fortune Tree","https://jiligames.com/PlusIntro/6?showGame=true",110],
+        ["jili-hot-chilli","Hot Chilli","https://jiligames.com/PlusIntro/5?showGame=true",111],
+        ["jili-lucky-ball","Lucky Ball","https://jiligames.com/PlusIntro/13?showGame=true",112],
+        ["jili-jungle-king","Jungle King","https://jiligames.com/PlusIntro/16?showGame=true",113],
+        ["jili-fa-fa-fa","Fa Fa Fa","https://jiligames.com/PlusIntro/21?showGame=true",114],
+        ["jili-candy-baby","Candy Baby","https://jiligames.com/PlusIntro/23?showGame=true",115],
+        ["jili-happy-taxi","Happy Taxi","https://jiligames.com/PlusIntro/116?showGame=true",116],
+        ["jili-agent-ace","Agent Ace","https://jiligames.com/PlusIntro/115?showGame=true",117],
+        ["jili-ali-baba","Ali Baba","https://jiligames.com/PlusIntro/110?showGame=true",118],
+        ["jili-book-of-gold","Book of Gold","https://jiligames.com/PlusIntro/87?showGame=true",119],
+        ["jili-golden-queen","Golden Queen","https://jiligames.com/PlusIntro/58?showGame=true",120],
+        ["jili-golden-temple","Golden Temple","https://jiligames.com/PlusIntro/191?showGame=true",121],
+        ["jili-devil-fire","Devil Fire","https://jiligames.com/PlusIntro/193?showGame=true",122],
+        ["jili-gold-rush","Gold Rush","https://jiligames.com/PlusIntro/137?showGame=true",123],
+        ["jili-bonus-hunter","Bonus Hunter","https://jiligames.com/PlusIntro/142?showGame=true",124],
+        ["jili-feng-shen","Fengshen","https://jiligames.com/PlusIntro/38?showGame=true",125],
+        ["jili-lucky-doggy","Lucky Doggy","https://jiligames.com/PlusIntro/374?showGame=true",126],
+        ["jili-bone-fortune","Bone Fortune","https://jiligames.com/PlusIntro/126?showGame=true",127],
+        ["jili-lucky-coming","Lucky Coming","https://jiligames.com/PlusIntro/91?showGame=true",128],
+        ["jili-super-ace-2","Super Ace 2","https://jiligames.com/PlusIntro/542?showGame=true",129],
+        ["jili-fortune-coins-2","Fortune Coins 2","https://jiligames.com/PlusIntro/573?showGame=true",130],
+        ["jili-circus-joker-4096","Circus Joker 4096","https://jiligames.com/PlusIntro/518?showGame=true",131],
+        ["jili-pirate-queen-2","Pirate Queen 2","https://jiligames.com/PlusIntro/461?showGame=true",132],
+        ["jili-3-coin-treasures","3 Coin Treasures","https://jiligames.com/PlusIntro/399?showGame=true",133],
+        ["jili-3-coin-treasures-2","3 Coin Treasures 2","https://jiligames.com/PlusIntro/472?showGame=true",134],
+        ["jili-jackpot-fishing","Jackpot Fishing","https://jiligames.com/PlusIntro/32?showGame=true",135],
+        ["jili-jackpot-fishing-2","Jackpot Fishing 2","https://jiligames.com/PlusIntro/736?showGame=true",136],
+        ["jili-crazy-hunter","Crazy Hunter","https://jiligames.com/PlusIntro/92?showGame=true",137],
+        ["jili-crazy-hunter-2","Crazy Hunter 2","https://jiligames.com/PlusIntro/420?showGame=true",138],
+        ["jili-devil-fire-2","Devil Fire 2","https://jiligames.com/PlusIntro/258?showGame=true",139],
+        ["jili-roma-x-10000","ROMA X 10000","https://jiligames.com/PlusIntro/637?showGame=true",140],
+        ["jili-fortune-zombie","FORTUNE ZOMBIE","https://jiligames.com/PlusIntro/531?showGame=true",141],
+        ["jili-money-pot-deluxe","Money Pot DELUXE","https://jiligames.com/PlusIntro/541?showGame=true",142],
+        ["jili-fortune-garuda-500","Fortune Garuda 500","https://jiligames.com/PlusIntro/696?showGame=true",143],
+        ["jili-super-ace","Super Ace","https://jiligames.com/PlusIntro/49?showGame=true",144],
+        ["jili-super-ace-deluxe","Super Ace Deluxe","https://jiligames.com/PlusIntro/403?showGame=true",145]
+      ];
+      for (const [id,name,url,order] of jiliDemoGames) {
+        const imageUrl = jiliDemoArtwork(id);
+        await env.DB.prepare(`
+          INSERT INTO games(id,name,category_id,image_url,game_type,html_content,active,sort_order)
+          VALUES(?,?, 'slots',?,?, ?,1,?)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name,category_id='slots',image_url=excluded.image_url,
+            game_type=excluded.game_type,html_content=excluded.html_content,active=1,sort_order=excluded.sort_order
+        `).bind(id,name,imageUrl,"jili-demo",url,order).run();
+      }
+
+
+      // Verified standalone demo pages from DemoJoy for PG Soft and Pragmatic Play.
+      // These demos use external virtual credits and do not connect to TK777 wallet or turnover.
+      const providerDemoGames = [
+        ["pg-eureka-legends","Eureka Legends","pg-soft","https://demojoy.com/en/games/pg-soft/eureka-legends/"],
+        ["pg-azteca-legacy","Azteca Legacy","pg-soft","https://demojoy.com/en/games/pg-soft/azteca-legacy/"],
+        ["pg-thunder-reckoning","Thunder Reckoning","pg-soft","https://demojoy.com/en/games/pg-soft/thunder-reckon/"],
+        ["pg-grimms-bounty","Grimms' Bounty: Princess & the Frog","pg-soft","https://demojoy.com/en/games/pg-soft/princess-frog/"],
+        ["pg-lucky-mischief","Lucky Mischief","pg-soft","https://demojoy.com/en/games/pg-soft/lucky-mischief/"],
+        ["pg-touchdown-wins","Touchdown Wins","pg-soft","https://demojoy.com/en/games/pg-soft/touchdown-wins/"],
+        ["pg-farmstead-fortune","Farmstead Fortune","pg-soft","https://demojoy.com/en/games/pg-soft/farmstead-fort/"],
+        ["pg-tornado-rampage","Tornado Rampage","pg-soft","https://demojoy.com/en/games/pg-soft/tornado-rampg/"],
+        ["pg-monkeys-wild-party","Monkeys Wild Party","pg-soft","https://demojoy.com/en/games/pg-soft/monkey-wild-pty/"],
+        ["pg-zombie-blasters","Zombie Blasters","pg-soft","https://demojoy.com/en/games/pg-soft/zombie-blaster/"],
+        ["pp-double-mummys-jewels-1000","Double Mummy's Jewels 1000","pragmatic","https://demojoy.com/en/games/pragmatic-play/double-mummys-jewels-1000/"],
+        ["pp-sugar-megarush","Sugar Megarush","pragmatic","https://demojoy.com/en/games/pragmatic-play/sugar-megarush/"],
+        ["pp-zeus-vs-hades-pop","Zeus vs Hades POP","pragmatic","https://demojoy.com/en/games/pragmatic-play/zeus-vs-hades-pop/"],
+        ["pp-big-bass-christmas-blast-1000","Big Bass Christmas Blast 1000","pragmatic","https://demojoy.com/en/games/pragmatic-play/big-bass-christmas-blast-1000/"],
+        ["pp-jewels-of-ra","Jewels of Ra","pragmatic","https://demojoy.com/en/games/pragmatic-play/jewels-of-ra/"],
+        ["pp-super-golden-spins","Super Golden Spins","pragmatic","https://demojoy.com/en/games/pragmatic-play/super-golden-spins/"],
+        ["pp-chronos-sands-of-eternity","Chronos – Sands of Eternity","pragmatic","https://demojoy.com/en/games/pragmatic-play/chronos-sands-of-eternity/"],
+        ["pp-killer-night","Killer Night","pragmatic","https://demojoy.com/en/games/pragmatic-play/killer-night/"],
+        ["pp-sweet-loot","Sweet Loot","pragmatic","https://demojoy.com/en/games/pragmatic-play/sweet-loot/"],
+        ["pp-rat-royale","Rat Royale","pragmatic","https://demojoy.com/en/games/pragmatic-play/rat-royale/"]
+      ];
+      for (let n = 0; n < providerDemoGames.length; n++) {
+        const [id,name,providerId,url] = providerDemoGames[n];
+        const imageUrl = providerDemoArtwork(providerId,url);
+        await env.DB.prepare(`
+          INSERT INTO games(id,name,category_id,image_url,game_type,html_content,active,sort_order)
+          VALUES(?,?, 'slots',?,?, ?,1,?)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name,category_id='slots',image_url=excluded.image_url,
+            game_type=excluded.game_type,html_content=excluded.html_content,active=1,sort_order=excluded.sort_order
+        `).bind(id,name,imageUrl,"provider-demo",url,200+n).run();
+      }
+
+
+      // Additional verified Yellow Bat, Habanero and JDB demo pages.
+      const moreProviderDemoGames = [
+        ["yb-dragon-gems-wilds","Dragon Gems Wilds","yellow-bat","https://demojoy.com/en/games/yellowbat/dragon-gems-wilds/"],
+        ["yb-super-tiger","Super Tiger","yellow-bat","https://demojoy.com/en/games/yellowbat/super-tiger/"],
+        ["yb-dragon-gems-500","Dragon Gems 500","yellow-bat","https://demojoy.com/en/games/yellowbat/dragon-gems-500/"],
+        ["yb-calavera-fiesta","Calavera Fiesta","yellow-bat","https://demojoy.com/en/games/yellowbat/calavera-fiesta/"],
+        ["yb-happy-dragon","Happy Dragon","yellow-bat","https://demojoy.com/en/games/yellowbat/happy-dragon/"],
+        ["yb-sugar-crush-1000","Sugar Crush 1000","yellow-bat","https://demojoy.com/en/games/yellowbat/sugar-crush-1000/"],
+        ["yb-sexy-joker-deluxe","Sexy Joker Deluxe","yellow-bat","https://demojoy.com/en/games/yellowbat/sexy-joker-deluxe/"],
+        ["yb-goldliner","Goldliner","yellow-bat","https://demojoy.com/en/games/yellowbat/goldliner/"],
+        ["yb-sugar-chef","Sugar Chef","yellow-bat","https://demojoy.com/en/games/yellowbat/sugar-chef/"],
+        ["yb-tiger-boom","Tiger Boom","yellow-bat","https://demojoy.com/en/games/yellowbat/tiger-boom/"],
+        ["hb-cirque-du-habanero","Cirque Du Habanero","habanero","https://demojoy.com/en/games/habanero/cirque-du-habanero/"],
+        ["hb-king-frog-feast","King Frog Feast","habanero","https://demojoy.com/en/games/habanero/king-frog-feast/"],
+        ["hb-battle-the-beast","Battle The Beast","habanero","https://demojoy.com/en/games/habanero/battle-the-beast/"],
+        ["hb-battleship-strike","Battleship Strike","habanero","https://demojoy.com/en/games/habanero/battleship-strike/"],
+        ["hb-rhythm-nights","Rhythm Nights","habanero","https://demojoy.com/en/games/habanero/rhythm-nights/"],
+        ["hb-galaxy-babies","Galaxy Babies","habanero","https://demojoy.com/en/games/habanero/galaxy-babies/"],
+        ["hb-happy-hatchlings","Happy Hatchlings","habanero","https://demojoy.com/en/games/habanero/happy-hatchlings/"],
+        ["hb-nuwa-deluxe","Nuwa Deluxe","habanero","https://demojoy.com/en/games/habanero/nuwa-deluxe/"],
+        ["hb-steampunk-plinko","Steampunk Plinko","habanero","https://demojoy.com/en/games/habanero/steampunk-plinko/"],
+        ["hb-raiden-shogun","Raiden Shogun","habanero","https://demojoy.com/en/games/habanero/raiden-shogun/"],
+        ["jdb-cyber-bounty-wild-lock","Cyber Bounty WILD LOCK","jdb","https://demojoy.com/en/games/jdb/cyber-bounty-wild-lock/"],
+        ["jdb-cai-shen-fishing-jackpot","Cai Shen Fishing Jackpot","jdb","https://demojoy.com/en/games/jdb/cai-shen-fishing-jackpot/"],
+        ["jdb-running-chicken","Running Chicken","jdb","https://demojoy.com/en/games/jdb/running-chicken/"],
+        ["jdb-treasure-bowl-x-huge","Treasure Bowl X-Huge","jdb","https://demojoy.com/en/games/jdb/treasure-bowl-x-huge/"],
+        ["jdb-voyage-of-blast-raider","Voyage of Blast Raider X-Lock","jdb","https://demojoy.com/en/games/jdb/voyage-of-blast-raider-x-lock/"],
+        ["jdb-golden-markhor","The Golden Markhor","jdb","https://demojoy.com/en/games/jdb/the-golden-markhor/"],
+        ["jdb-voyage-of-daring-queen","Voyage of Daring Queen X-Lock","jdb","https://demojoy.com/en/games/jdb/voyage-of-daring-queen-x-lock/"],
+        ["jdb-voyage-of-cryo-gunner","Voyage of Cryo Gunner X-Lock","jdb","https://demojoy.com/en/games/jdb/voyage-of-cryo-gunner-x-lock/"],
+        ["jdb-bastet","Bastet","jdb","https://demojoy.com/en/games/jdb/bastet/"],
+        ["jdb-cyber-bounty-4096","Cyber Bounty 4096","jdb","https://demojoy.com/en/games/jdb/cyber-bounty-4096/"]
+      ];
+      for (let n = 0; n < moreProviderDemoGames.length; n++) {
+        const [id,name,providerId,url] = moreProviderDemoGames[n];
+        const imageUrl = providerDemoArtwork(providerId,url);
+        await env.DB.prepare(`
+          INSERT INTO games(id,name,category_id,image_url,game_type,html_content,active,sort_order)
+          VALUES(?,?, 'slots',?,?, ?,1,?)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name,category_id='slots',image_url=excluded.image_url,
+            game_type=excluded.game_type,html_content=excluded.html_content,active=1,sort_order=excluded.sort_order
+        `).bind(id,name,imageUrl,"provider-demo",url,230+n).run();
+      }
+
+
+      // Verified Hacksaw Gaming demo pages.
+      const hacksawDemoGames = [
+        ["hsw-hellmageddon","Hellmageddon","https://demojoy.com/en/games/hacksaw/hellmageddon/"],
+        ["hsw-le-gift-grabber","Le Gift Grabber","https://demojoy.com/en/games/hacksaw/le-gift-grabber/"],
+        ["hsw-croco-clover","Croco Clover","https://demojoy.com/en/games/hacksaw/croco-clover/"],
+        ["hsw-ghost-vision","Ghost Vision","https://demojoy.com/en/games/hacksaw/ghost-vision/"],
+        ["hsw-buried-by-night","Buried by Night","https://demojoy.com/en/games/hacksaw/buried-by-night/"],
+        ["hsw-le-clubber","Le Clubber","https://demojoy.com/en/games/hacksaw/le-clubber/"],
+        ["hsw-epic-sixsixsix","Epic SixSixSix","https://demojoy.com/en/games/hacksaw/epic-sixsixsix/"],
+        ["hsw-coffee-dealer","Coffee Dealer","https://demojoy.com/en/games/hacksaw/coffee-dealer/"],
+        ["hsw-the-jade-path","The Jade Path Hold & Win","https://demojoy.com/en/games/hacksaw/the-jade-path-hold-win/"],
+        ["hsw-wicked-grin","Wicked Grin","https://demojoy.com/en/games/hacksaw/wicked-grin/"]
+      ];
+      for (let n = 0; n < hacksawDemoGames.length; n++) {
+        const [id,name,url] = hacksawDemoGames[n];
+        const imageUrl = providerDemoArtwork("hacksaw",url);
+        await env.DB.prepare(`
+          INSERT INTO games(id,name,category_id,image_url,game_type,html_content,active,sort_order)
+          VALUES(?,?, 'slots',?,?, ?,1,?)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name,category_id='slots',image_url=excluded.image_url,
+            game_type=excluded.game_type,html_content=excluded.html_content,active=1,sort_order=excluded.sort_order
+        `).bind(id,name,imageUrl,"provider-demo",url,270+n).run();
+      }
+
+
+      // Verified Funky Games demo pages.
+      const funkyDemoGames = [
+        ["fg-plinko-supernova","Plinko Supernova","https://demojoy.com/en/games/funkygames/plinko-supernova/"],
+        ["fg-3-combo-mahjong","3 Combo Mahjong","https://demojoy.com/en/games/funkygames/3-combo-mahjong/"],
+        ["fg-777-blazing-4-blitz","777 Blazing 4 Blitz","https://demojoy.com/en/games/funkygames/777-blazing-4-blitz/"],
+        ["fg-777-blazing-3-golden","777 Blazing 3 Golden","https://demojoy.com/en/games/funkygames/777-blazing-3-golden/"],
+        ["fg-clover-coin-combo","Clover Coin Combo","https://demojoy.com/en/games/funkygames/clover-coin-combo/"],
+        ["fg-3-combo-lucky-crackers","3 Combo Lucky Crackers","https://demojoy.com/en/games/funkygames/3-combo-lucky-crackers/"],
+        ["fg-3-combo-mega-bass","3 Combo Mega Bass","https://demojoy.com/en/games/funkygames/3-combo-mega-bass/"],
+        ["fg-golden-sun-aztec","Golden Sun Aztec","https://demojoy.com/en/games/funkygames/golden-sun-aztec/"],
+        ["fg-fortune-tiger-deluxe","Fortune Tiger Deluxe","https://demojoy.com/en/games/funkygames/fortune-tiger-deluxe/"]
+      ];
+      for (let n = 0; n < funkyDemoGames.length; n++) {
+        const [id,name,url] = funkyDemoGames[n];
+        const imageUrl = providerDemoArtwork("funky",url);
+        await env.DB.prepare(`
+          INSERT INTO games(id,name,category_id,image_url,game_type,html_content,active,sort_order)
+          VALUES(?,?, 'slots',?,?, ?,1,?)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name,category_id='slots',image_url=excluded.image_url,
+            game_type=excluded.game_type,html_content=excluded.html_content,active=1,sort_order=excluded.sort_order
+        `).bind(id,name,imageUrl,"provider-demo",url,300+n).run();
       }
 
       const rows = await env.DB.prepare(`
@@ -1194,6 +1723,7 @@ async function route(req, env) {
       return json({ error: "লগইন করুন" }, 401);
     }
 
+
     /* HISTORY */
 
     if (p === "/api/history") {
@@ -1222,7 +1752,9 @@ async function route(req, env) {
     if (p === "/api/superace-state" && method === "GET") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS superace_state (user_id TEXT PRIMARY KEY,free_spins INTEGER NOT NULL DEFAULT 0,bet_amount INTEGER NOT NULL DEFAULT 50,bet_multiplier INTEGER NOT NULL DEFAULT 1)").run();
       const state = await env.DB.prepare("SELECT free_spins,bet_amount,bet_multiplier FROM superace_state WHERE user_id=?").bind(user.id).first();
-      const controlRow=await env.DB.prepare("SELECT value FROM settings WHERE key='superace_control'").first();let control=null;try{if(controlRow?.value)control=JSON.parse(controlRow.value);}catch{} return json({freeSpins:Number(state?.free_spins||0),betAmount:Number(state?.bet_amount||50),betMultiplier:Number(state?.bet_multiplier||1),control,cardImages:control?.images||{}});
+      const imageRows = await env.DB.prepare("SELECT key,value FROM settings WHERE key LIKE 'superace_card_image_%'").all();
+      const cardImages = Object.fromEntries(imageRows.results.map(row => [row.key.slice("superace_card_image_".length), row.value]));
+      return json({freeSpins:Number(state?.free_spins||0),betAmount:Number(state?.bet_amount||50),betMultiplier:Number(state?.bet_multiplier||1),cardImages});
     }
 
     /* SUPER ACE: 5x4 ways game with Golden Card -> persistent Golden Joker cascades */
@@ -1239,7 +1771,6 @@ async function route(req, env) {
       if (!Number.isSafeInteger(bet) || bet < 1 || ![1,2,3,5].includes(betMultiplier) || bet * betMultiplier > 1000000) return json({ error: "বেট ১ থেকে ১০,০০,০০০ ক্রেডিটের মধ্যে দিন" }, 400);
       const cards=[{id:"ace"},{id:"king"},{id:"queen"},{id:"jack"},{id:"spade"},{id:"heart"},{id:"diamond"},{id:"club"},{id:"scatter"}];
       // Super Ace standard paytable: payout multiplier by matching reels (3/4/5).
-      let superAceConfig=null;try{const cfg=await env.DB.prepare("SELECT value FROM settings WHERE key='superace_control'").first();if(cfg?.value)superAceConfig=JSON.parse(cfg.value);}catch{}
       const cardPaytable={
         ace:{3:0.50,4:1.50,5:2.50},
         king:{3:0.40,4:1.20,5:2.00},
@@ -1250,7 +1781,16 @@ async function route(req, env) {
         diamond:{3:0.05,4:0.15,5:0.25},
         club:{3:0.05,4:0.15,5:0.25}
       };
-      if(superAceConfig?.paytable){for(const symbol of Object.keys(cardPaytable)){for(const n of [3,4,5]){const value=Number(superAceConfig.paytable?.[symbol]?.[n]);if(Number.isFinite(value)&&value>=0&&value<=1000)cardPaytable[symbol][n]=value;}}}
+      const gameSettingRows=await env.DB.prepare("SELECT key,value FROM settings WHERE key='superace_win_rate_pct' OR key LIKE 'superace_pay_%'").all();
+      const gameSettings=Object.fromEntries(gameSettingRows.results.map(row=>[row.key,row.value]));
+      for(const symbol of Object.keys(cardPaytable)){
+        for(const reels of [3,4,5]){
+          const raw=gameSettings["superace_pay_"+symbol+"_"+reels];
+          if(raw!==undefined){const amount=Number(raw);if(Number.isFinite(amount)&&amount>=0&&amount<=1000)cardPaytable[symbol][reels]=amount;}
+        }
+      }
+      const configuredWinRate=Number(gameSettings.superace_win_rate_pct??30);
+      const winRate=Number.isFinite(configuredWinRate)?Math.max(0,Math.min(100,configuredWinRate)):30;
       // Ordinary wild cards never drop. A winning yellow K creates a temporary wild.
       const weights=[.7,.8,.9,1,1.15,1.15,1.15,1.15,.10];
       const pickBaseCard=()=>{const total=weights.reduce((x,y)=>x+y,0);let v=rand()*total;for(let i=0;i<cards.length;i++){v-=weights[i];if(v<=0)return cards[i].id;}return "ace";};
@@ -1278,15 +1818,22 @@ async function route(req, env) {
         return {groups,wins:[...new Set(all)]};
       };
       const stake=bet*betMultiplier,roundId=uid();
-      // Target about 30% of paid/free rounds to start with a winning combination.
-      // The remaining rounds are deliberately generated without a starting match.
-      const configuredWinRate=Number(superAceConfig?.winRate);const allowWin=rand()<(Number.isFinite(configuredWinRate)?Math.max(0,Math.min(100,configuredWinRate))/100:0.30);
+      // Admin-controlled server-side probability for a winning starting board.
+      // The remaining rounds are generated without a starting match.
+      const allowWin=rand()<(winRate/100);
       const makeBoard=()=>Array.from({length:20},(_,ix)=>pickCard(ix%5));
       let grid=makeBoard();
       for(let attempt=0;attempt<500;attempt++){
         const hasWin=findWins(grid).groups.length>0;
         if(hasWin===allowWin)break;
         grid=makeBoard();
+      }
+      // Guarantee the configured 0% and 100% endpoints even if random retries are exhausted.
+      if((findWins(grid).groups.length>0)!==allowWin){
+        grid=Array.from({length:20},(_,ix)=>{
+          const col=ix%5;
+          return allowWin?(col<3?"ace":col===3?"king":"queen"):["ace","king","queen","jack","spade"][col];
+        });
       }
       let cascadeX=1,totalWin=0,cascadeCount=0;
       let scatterCount=grid.filter(x=>x==="scatter").length;
@@ -1923,7 +2470,7 @@ async function route(req, env) {
         SELECT value FROM settings WHERE key='aviator_next_crash_multiplier'
       `).first();
 
-      if (!next || !Number.isFinite(Number(next.value)) || Number(next.value) < 1.01 || Number(next.value) > 1000) {
+      if (!next || !Number.isFinite(Number(next.value)) || Number(next.value) < 1.01 || Number(next.value) > 10000) {
         const value = Number((1.05 + Math.pow(rand(), 2.2) * 8.95).toFixed(2));
         await env.DB.prepare(`
           INSERT INTO settings(key,value)
@@ -1952,8 +2499,8 @@ async function route(req, env) {
       const { multiplier } = await req.json();
       const value = Number(multiplier);
 
-      if (!Number.isFinite(value) || value < 1.01 || value > 1000) {
-        return json({ error: "Multiplier 1.01x থেকে 1000.00x-এর মধ্যে দিন" }, 400);
+      if (!Number.isFinite(value) || value < 1.01 || value > 10000) {
+        return json({ error: "Multiplier 1.01x থেকে 10000.00x-এর মধ্যে দিন" }, 400);
       }
 
       const normalized = Number(value.toFixed(2));
@@ -1964,6 +2511,26 @@ async function route(req, env) {
       `).bind(String(normalized)).run();
 
       return json({ ok: true, nextCrashMultiplier: normalized });
+    }
+
+    if (p === "/api/admin/vip-settings" && method === "GET") {
+      if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
+      const row=await env.DB.prepare("SELECT value FROM settings WHERE key='vip_tiers'").first();
+      const defaults=[{level:1,name:"Silver",deposit:50000,turnover:0},{level:2,name:"Gold",deposit:150000,turnover:0},{level:3,name:"Platinum",deposit:500000,turnover:0},{level:4,name:"Diamond",deposit:2000000,turnover:0}];
+      let tiers=defaults;try{const parsed=JSON.parse(String(row?.value||""));if(Array.isArray(parsed)&&parsed.length===4)tiers=parsed;}catch{}
+      return json({tiers});
+    }
+    if (p === "/api/admin/vip-settings" && method === "POST") {
+      if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
+      const body=await req.json(),tiers=body.tiers;
+      if(!Array.isArray(tiers)||tiers.length!==4)return json({error:"চারটি VIP লেভেলের তথ্য দিন"},400);
+      const names=["Silver","Gold","Platinum","Diamond"],clean=[];
+      for(let i=0;i<4;i++){const item=tiers[i],deposit=Number(item?.deposit),turnover=Number(item?.turnover);
+        if(!Number.isSafeInteger(deposit)||deposit<1||deposit>1000000000||!Number.isSafeInteger(turnover)||turnover<1||turnover>10000000000)return json({error:"প্রতিটি VIP লেভেলের Deposit ও Turnover সঠিক পূর্ণসংখ্যা হতে হবে"},400);
+        clean.push({level:i+1,name:names[i],deposit,turnover});}
+      for(let i=1;i<clean.length;i++)if(clean[i].deposit<=clean[i-1].deposit||clean[i].turnover<=clean[i-1].turnover)return json({error:"উচ্চ VIP লেভেলের Deposit ও Turnover আগের লেভেলের চেয়ে বেশি হতে হবে"},400);
+      await env.DB.prepare("INSERT INTO settings(key,value) VALUES('vip_tiers',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(clean)).run();
+      return json({ok:true,tiers:clean});
     }
 
     /* ADMIN OVERVIEW */
@@ -1993,6 +2560,8 @@ async function route(req, env) {
     if (p === "/api/admin/users") {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       await env.DB.prepare("ALTER TABLE users ADD COLUMN wallet_number TEXT NOT NULL DEFAULT ''").run().catch(() => {});
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0").run().catch(()=>{});
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN suspension_message TEXT NOT NULL DEFAULT ''").run().catch(()=>{});
       const q = String(url.searchParams.get("q") || "").trim().slice(0, 40);
       const rows = q
         ? await env.DB.prepare("SELECT id,username,email,balance,role,created_at,wallet_number,COALESCE(suspended,0) AS suspended,COALESCE(suspension_message,'') AS suspension_message FROM users WHERE username LIKE ? OR email LIKE ? ORDER BY created_at DESC LIMIT 100").bind("%" + q + "%", "%" + q + "%").all()
@@ -2000,12 +2569,28 @@ async function route(req, env) {
       return json({ users: rows.results || [] });
     }
 
+    if(p==="/api/admin/user-suspension"&&method==="POST"){
+      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0").run().catch(()=>{});
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN suspension_message TEXT NOT NULL DEFAULT ''").run().catch(()=>{});
+      const b=await req.json(),userId=String(b.userId||"").trim(),suspended=b.suspended===true,message=String(b.message||"").trim().slice(0,500);
+      if(!userId)return json({error:"ইউজার নির্বাচন করুন"},400);
+      const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(userId).first();
+      if(!target)return json({error:"ইউজার পাওয়া যায়নি"},404);
+      if(target.role==="admin")return json({error:"অ্যাডমিন অ্যাকাউন্ট Suspend করা যাবে না"},400);
+      if(suspended&&!message)return json({error:"Suspend করার কারণ লিখুন"},400);
+      await env.DB.prepare("UPDATE users SET suspended=?,suspension_message=? WHERE id=?").bind(suspended?1:0,suspended?message:"",userId).run();
+      if(suspended)await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(userId).run();
+      return json({ok:true,suspended,message:suspended?message:""});
+    }
+
     if (p.startsWith("/api/admin/users/") && method === "GET") {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       const userId = decodeURIComponent(p.slice("/api/admin/users/".length));
       await env.DB.prepare("ALTER TABLE users ADD COLUMN wallet_number TEXT NOT NULL DEFAULT ''").run().catch(() => {});
       for (const [c,d] of [["display_name","TEXT NOT NULL DEFAULT ''"],["whatsapp_number","TEXT NOT NULL DEFAULT ''"],["facebook_url","TEXT NOT NULL DEFAULT ''"],["gmail","TEXT NOT NULL DEFAULT ''"]]) await env.DB.prepare("ALTER TABLE users ADD COLUMN "+c+" "+d).run().catch(()=>{});
-      const target = await env.DB.prepare("SELECT id,username,display_name,email,whatsapp_number,facebook_url,gmail,balance,role,created_at,wallet_number FROM users WHERE id=?").bind(userId).first();
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0").run().catch(()=>{}); await env.DB.prepare("ALTER TABLE users ADD COLUMN suspension_message TEXT NOT NULL DEFAULT ''").run().catch(()=>{});
+      const target = await env.DB.prepare("SELECT id,username,display_name,email,whatsapp_number,facebook_url,gmail,balance,role,created_at,wallet_number,suspended,suspension_message FROM users WHERE id=?").bind(userId).first();
       if (!target) return json({ error: "ইউজার পাওয়া যায়নি" }, 404);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_withdrawals (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT)").run();
@@ -2237,6 +2822,20 @@ async function route(req, env) {
       return json({ ok: true });
     }
 
+    if (p === "/api/admin/game-image" && method === "POST") {
+      if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
+      const { id, image_url } = await req.json();
+      const gameId = String(id || "").trim();
+      const imageUrl = String(image_url || "").trim();
+      if (!gameId || gameId.length > 80) return json({ error: "সঠিক Game ID দিন" }, 400);
+      if (imageUrl.length > 1000 || (imageUrl && !/^https:\/\//i.test(imageUrl))) {
+        return json({ error: "Image URL অবশ্যই HTTPS হতে হবে এবং ১০০০ অক্ষরের মধ্যে রাখতে হবে" }, 400);
+      }
+      const result = await env.DB.prepare("UPDATE games SET image_url=? WHERE id=?").bind(imageUrl, gameId).run();
+      if (!result.meta?.changes) return json({ error: "গেম পাওয়া যায়নি" }, 404);
+      return json({ ok: true });
+    }
+
     if (p === "/api/admin/game-name" && method === "POST") {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       const { id, name } = await req.json();
@@ -2278,8 +2877,9 @@ async function route(req, env) {
     if (p === "/api/admin/demo-deposits" && method === "GET") {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN received_amount REAL NOT NULL DEFAULT 0").run(); } catch (e) {}
-      const rows = await env.DB.prepare("SELECT d.id,d.method,d.amount,d.received_amount,d.demo_reference,d.status,d.created_at,u.username,u.email,u.balance FROM demo_deposits d JOIN users u ON u.id=d.user_id ORDER BY d.created_at DESC LIMIT 200").all();
+      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN payment_channel TEXT NOT NULL DEFAULT ''").run(); } catch (_) {}
+      for (const col of ["received_amount REAL NOT NULL DEFAULT 0","handling_fee REAL NOT NULL DEFAULT 0","bonus_amount REAL NOT NULL DEFAULT 0","received_time TEXT","promotions TEXT NOT NULL DEFAULT ''","remarks TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN "+col).run(); } catch (_) {} }
+      const rows = await env.DB.prepare("SELECT d.id,d.method,d.amount,d.demo_reference,d.status,d.created_at,d.received_amount,d.handling_fee,d.bonus_amount,d.received_time,d.promotions,d.remarks,u.username,u.email,u.balance FROM demo_deposits d JOIN users u ON u.id=d.user_id ORDER BY d.created_at DESC LIMIT 200").all();
       return json({ requests: rows.results || [] });
     }
 
@@ -2289,39 +2889,29 @@ async function route(req, env) {
       const status = String(body.status || "");
       const id = String(body.id || "");
       const receivedAmount = Number(body.received_amount);
-      if (!id || !["accepted", "cancelled"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
+      if (!["accepted", "cancelled"].includes(status) || !id) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
       if (status === "accepted" && (!Number.isFinite(receivedAmount) || receivedAmount < 0 || receivedAmount > 1000000000)) return json({ error: "সঠিক Received Amount দিন" }, 400);
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-      try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN received_amount REAL NOT NULL DEFAULT 0").run(); } catch (e) {}
+      for (const col of ["received_amount REAL NOT NULL DEFAULT 0","handling_fee REAL NOT NULL DEFAULT 0","bonus_amount REAL NOT NULL DEFAULT 0","received_time TEXT","promotions TEXT NOT NULL DEFAULT ''","remarks TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE demo_deposits ADD COLUMN "+col).run(); } catch (_) {} }
       if (status === "cancelled") {
         const result = await env.DB.prepare("UPDATE demo_deposits SET status='cancelled' WHERE id=? AND status='pending'").bind(id).run();
         if (!result.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
         return json({ ok: true, status });
       }
-      const pending = await env.DB.prepare("SELECT user_id FROM demo_deposits WHERE id=? AND status='pending'").bind(id).first();
+      const pending = await env.DB.prepare("SELECT d.user_id,d.amount,u.balance FROM demo_deposits d JOIN users u ON u.id=d.user_id WHERE d.id=? AND d.status='pending'").bind(id).first();
       if (!pending) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
-      await ensureSchemaOnce("referral", ensureReferralSchema, env);
-      const referral = await env.DB.prepare("SELECT r.referrer_user_id FROM referrals r JOIN users u ON u.id=r.referrer_user_id WHERE r.referred_user_id=?").bind(pending.user_id).first();
-      const commission = referral ? Math.round(receivedAmount * 2.2) / 100 : 0;
-      const txId = uid(), referralTxId = commission > 0 ? uid() : null;
-      const statements = [
-        env.DB.prepare("UPDATE demo_deposits SET status='accepted',received_amount=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM users WHERE id=(SELECT user_id FROM demo_deposits WHERE id=?))").bind(receivedAmount,id,id),
+      await ensureSchemaOnce("rebate", ensureRebateSchema, env);
+      const turnoverTarget=Math.round(receivedAmount*100)/100;
+      const txId = uid();
+      const results = await env.DB.batch([
+        env.DB.prepare("UPDATE demo_deposits SET status='accepted',received_amount=?,handling_fee=0,bonus_amount=0,received_time=CURRENT_TIMESTAMP,promotions='',remarks='' WHERE id=? AND status='pending'").bind(receivedAmount,id),
         env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(receivedAmount,pending.user_id),
-        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'deposit',?,balance,'Admin approved demo deposit request' FROM users WHERE id=? AND changes()=1").bind(txId,receivedAmount,pending.user_id)
-      ];
-      if (commission > 0) {
-        statements.push(
-          env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(commission,referral.referrer_user_id),
-          env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'deposit_rebate',?,balance,'Referral deposit commission 2.2%' FROM users WHERE id=? AND changes()=1").bind(referralTxId,commission,referral.referrer_user_id)
-        );
-      }
-      const results = await env.DB.batch(statements);
+        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'deposit',?,balance,'Admin approved deposit request' FROM users WHERE id=? AND changes()=1").bind(txId,receivedAmount,pending.user_id),
+        env.DB.prepare("INSERT INTO deposit_turnovers(user_id,required_total,completed_total) SELECT ?,?,0 WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET completed_total=CASE WHEN ?<=1 THEN deposit_turnovers.required_total ELSE deposit_turnovers.completed_total END,required_total=deposit_turnovers.required_total+excluded.required_total,updated_at=CURRENT_TIMESTAMP").bind(pending.user_id,turnoverTarget,Number(pending.balance||0))
+      ]);
       if (!results[0]?.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই সিদ্ধান্ত নেওয়া হয়েছে" }, 404);
       if (!results[1]?.meta?.changes || !results[2]?.meta?.changes) return json({ error: "ব্যালেন্স যোগ করা যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
-      if (commission > 0 && (!results[3]?.meta?.changes || !results[4]?.meta?.changes)) return json({ error: "Referral commission যোগ করা যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
-      await createInternalMessage(env,pending.user_id,"ডিপোজিট সফল হয়েছে",receivedAmount+" ভার্চুয়াল টাকা আপনার ব্যালেন্সে যোগ হয়েছে।","deposit","deposit-approved-"+id);
-      if (commission > 0) await createInternalMessage(env,referral.referrer_user_id,"রেফারেল ডিপোজিট কমিশন",commission+" ভার্চুয়াল টাকা (২.২%) আপনার ব্যালেন্সে যোগ হয়েছে।","bonus","deposit-referral-"+id);
-      return json({ ok: true, status, credited: true, referralCommission: commission });
+      await createInternalMessage(env, pending.user_id, "ডিপোজিট সফল হয়েছে", receivedAmount+" টাকা আপনার ব্যালেন্সে যোগ হয়েছে।", "deposit", "deposit-approved-"+id);
+      return json({ ok: true, status, credited: true });
     }
 
     if (p.startsWith("/api/admin/demo-deposits/") && method === "DELETE") {
@@ -2340,7 +2930,10 @@ async function route(req, env) {
       try {
         await env.DB.prepare("ALTER TABLE demo_withdrawals ADD COLUMN wallet_number TEXT NOT NULL DEFAULT ''").run();
       } catch (e) {}
-      const rows = await env.DB.prepare("SELECT d.id,d.method,d.amount,d.wallet_number,d.status,d.created_at,u.username,u.email,u.balance FROM demo_withdrawals d JOIN users u ON u.id=d.user_id ORDER BY d.created_at DESC LIMIT 200").all();
+      try {
+        await env.DB.prepare("ALTER TABLE demo_withdrawals ADD COLUMN reject_reason TEXT NOT NULL DEFAULT ''").run();
+      } catch (e) {}
+      const rows = await env.DB.prepare("SELECT d.id,d.method,d.amount,d.wallet_number,d.status,d.reject_reason,d.created_at,u.username,u.email,u.balance FROM demo_withdrawals d JOIN users u ON u.id=d.user_id ORDER BY d.created_at DESC LIMIT 200").all();
       return json({ requests: rows.results || [] });
     }
 
@@ -2349,10 +2942,14 @@ async function route(req, env) {
       const body = await req.json();
       const status = String(body.status || "");
       const id = String(body.id || "");
+      const remark = String(body.remark || "").trim().slice(0,500);
       if (!["approved", "rejected"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
+      if (status === "rejected" && !remark) return json({ error: "বাতিলের কারণ লিখুন" }, 400);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_withdrawals (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT)").run();
+      try { await env.DB.prepare("ALTER TABLE demo_withdrawals ADD COLUMN reject_reason TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
       const request = await env.DB.prepare("SELECT * FROM demo_withdrawals WHERE id=? AND status='pending'").bind(id).first();
       if (!request) return json({ error: "Request পাওয়া যায়নি অথবা আগেই Review হয়েছে" }, 404);
-      const updated = await env.DB.prepare("UPDATE demo_withdrawals SET status=?,reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending'").bind(status, user.id, id).run();
+      const updated = await env.DB.prepare("UPDATE demo_withdrawals SET status=?,reject_reason=?,reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending'").bind(status,status==="rejected"?remark:"",user.id,id).run();
       if (!updated.meta?.changes) return json({ error: "Request ইতিমধ্যে Review হয়েছে" }, 409);
       if(status==="approved")await createInternalMessage(env,request.user_id,"উইথড্র সফল হয়েছে",Number(request.amount)+" টাকা Withdraw Successful.","withdrawal","withdraw-approved-"+request.id);
       if (status === "rejected" && Number(request.coin_reserved) === 1) {
@@ -2360,8 +2957,8 @@ async function route(req, env) {
         if (!refunded.meta?.changes) return json({ error: "কয়েন ফেরত দেওয়া যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
         const u = await env.DB.prepare("SELECT balance FROM users WHERE id=?").bind(request.user_id).first(),txId=uid();
         await env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) VALUES(?,?,?,?,?,?)").bind(txId,request.user_id,"withdrawal_refund",request.amount,u.balance,"Coin refunded after withdrawal rejection").run();
-        await createInternalMessage(env,request.user_id,"উইথড্র রিকোয়েস্ট বাতিল","আপনার "+Number(request.amount)+" টাকা Withdraw Request বাতিল হয়েছে। কয়েন ব্যালেন্সে ফেরত দেওয়া হয়েছে।","withdrawal","withdraw-rejected-"+request.id);
       }
+      if(status==="rejected")await createInternalMessage(env,request.user_id,"উইথড্র রিকোয়েস্ট বাতিল","আপনার "+Number(request.amount)+" টাকা Withdraw Request বাতিল হয়েছে। কারণ: "+remark+(Number(request.coin_reserved)===1?" কয়েন ব্যালেন্সে ফেরত দেওয়া হয়েছে।":""),"withdrawal","withdraw-rejected-"+request.id);
       return json({ok:true,status});
     }
 
@@ -2379,29 +2976,91 @@ async function route(req, env) {
       if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
       const body = await req.json();
       const status = String(body.status || "");
-      const id = String(body.id || "");
-      if (!id || !["approved", "rejected"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
+      if (!["approved", "rejected"].includes(status)) return json({ error: "সঠিক সিদ্ধান্ত দিন" }, 400);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS coin_requests (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,amount INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT)").run();
-      const request = await env.DB.prepare("SELECT user_id,amount FROM coin_requests WHERE id=? AND status='pending'").bind(id).first();
-      if (!request) return json({ error: "Request পাওয়া যায়নি অথবা আগেই Review হয়েছে" }, 404);
-      if (status === "rejected") {
-        const result = await env.DB.prepare("UPDATE coin_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending'").bind(user.id,id).run();
-        if (!result.meta?.changes) return json({ error: "Request ইতিমধ্যে Review হয়েছে" }, 409);
-        return json({ ok: true, status });
+      const cr = await env.DB.prepare("SELECT * FROM coin_requests WHERE id=? AND status='pending'").bind(String(body.id || "")).first();
+      if (!cr) return json({ error: "Request পাওয়া যায়নি অথবা আগেই Review হয়েছে" }, 404);
+      if(status==="approved"){
+        const txId=uid();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=?").bind(cr.amount,cr.user_id),
+          env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'coin_bonus',?,balance,'Admin approved coin request' FROM users WHERE id=?").bind(txId,cr.amount,cr.user_id)
+        ]);
+        await createInternalMessage(env,cr.user_id,"অ্যাডমিন বোনাস দিয়েছেন",Number(cr.amount)+" টাকা বোনাস যোগ হয়েছে। কারণ: অ্যাডমিন আপনার Coin Request অনুমোদন করেছেন।","bonus","transaction-"+txId);
       }
-      const txId = uid();
-      const results = await env.DB.batch([
-        env.DB.prepare("UPDATE coin_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM users WHERE id=?)").bind(user.id,id,request.user_id),
-        env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(request.amount,request.user_id),
-        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,id,'coin_bonus',?,balance,'Admin approved coin request' FROM users WHERE id=? AND changes()=1").bind(txId,request.amount,request.user_id)
-      ]);
-      if (!results[0]?.meta?.changes) return json({ error: "Request পাওয়া যায়নি অথবা আগেই Review হয়েছে" }, 409);
-      if (!results[1]?.meta?.changes || !results[2]?.meta?.changes) return json({ error: "ব্যালেন্স যোগ করা যায়নি; Admin লগ পরীক্ষা করুন" }, 500);
-      await createInternalMessage(env,request.user_id,"অ্যাডমিন বোনাস দিয়েছেন",Number(request.amount)+" টাকা বোনাস যোগ হয়েছে। কারণ: অ্যাডমিন আপনার Coin Request অনুমোদন করেছেন।","bonus","transaction-"+txId);
-      return json({ ok: true, status, credited: true });
+      await env.DB.prepare("UPDATE coin_requests SET status=?,reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending'").bind(status,user.id,cr.id).run();
+      return json({ok:true});
+    }
+
+    if (p === "/api/admin/superace-control" && method === "POST") {
+      if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
+      const body = await req.json();
+      const winRate = Number(body.winRate);
+      if (!Number.isFinite(winRate) || winRate < 0 || winRate > 100) return json({ error: "Win Rate ০ থেকে ১০০ শতাংশের মধ্যে দিন" }, 400);
+      const imageKeys = ["ace","king","queen","jack","spade","heart","diamond","club","wild","scatter","goldenJoker"];
+      const paySymbols = ["ace","king","queen","jack","spade","heart","diamond","club"];
+      if (!body.images || typeof body.images !== "object" || !body.paytable || typeof body.paytable !== "object") return json({ error: "Super Ace settings সঠিক নয়" }, 400);
+      const statements = [];
+      for (const imageKey of imageKeys) {
+        const value = String(body.images[imageKey] ?? "").trim();
+        if (value.length > 1000 || (value && !/^https:\/\//i.test(value))) return json({ error: imageKey + " ছবির জন্য সঠিক HTTPS URL দিন" }, 400);
+        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("superace_card_image_" + imageKey, value));
+      }
+      for (const symbol of paySymbols) {
+        if (!body.paytable[symbol] || typeof body.paytable[symbol] !== "object") return json({ error: symbol + " paytable সঠিক নয়" }, 400);
+        for (const reels of [3,4,5]) {
+          const amount = Number(body.paytable[symbol][reels]);
+          if (!Number.isFinite(amount) || amount < 0 || amount > 1000) return json({ error: symbol + " " + reels + " কার্ডের multiplier ০ থেকে ১০০০-এর মধ্যে দিন" }, 400);
+          statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("superace_pay_" + symbol + "_" + reels, amount.toFixed(2)));
+        }
+      }
+      statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES('superace_win_rate_pct',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(winRate)));
+      await env.DB.batch(statements);
+      return json({ ok: true, winRate, savedImages: imageKeys.length, savedPaytable: paySymbols.length * 3 });
     }
 
     /* ADMIN SETTINGS */
+
+    if (p === "/api/admin/withdrawal-settings" && method === "POST") {
+      if (!await admin()) return json({ error: "Admin access প্রয়োজন" }, 403);
+      const body = await req.json();
+      const kinds = ["bkash", "nagad", "rocket"];
+      if (!body.demoIds || !body.limits || !body.placeholders || typeof body.popupText !== "string") {
+        return json({ error: "Withdrawal Settings-এর তথ্য অসম্পূর্ণ" }, 400);
+      }
+      const statements = [];
+      for (const kind of kinds) {
+        const ids = body.demoIds[kind];
+        if (!Array.isArray(ids) || ids.length > 10 || ids.some(x => typeof x !== "string" || !/^DEMO-[A-Z0-9-]{1,24}$/.test(x)) || new Set(ids).size !== ids.length) {
+          return json({ error: kind.toUpperCase() + " Demo Code সঠিক নয়" }, 400);
+        }
+        const limit = Number(body.limits[kind]);
+        if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10000000) {
+          return json({ error: kind.toUpperCase() + " Withdrawal Limit সঠিক নয়" }, 400);
+        }
+        const placeholder = String(body.placeholders[kind] || "").trim();
+        if (!placeholder || placeholder.length > 80) {
+          return json({ error: kind.toUpperCase() + " Amount Placeholder ১–৮০ অক্ষরের মধ্যে দিন" }, 400);
+        }
+        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("withdraw_demo_ids_" + kind, JSON.stringify(ids)));
+        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("minimum_withdraw_amount_" + kind, String(limit)));
+      }
+      const popupText = body.popupText.trim();
+      if (!popupText || popupText.length > 180) return json({ error: "Refresh Popup-এর লেখা ১–১৮০ অক্ষরের মধ্যে দিন" }, 400);
+      const existing = await env.DB.prepare("SELECT value FROM settings WHERE key='withdraw_content'").first();
+      let content = { fields: {} };
+      try { content = JSON.parse(String(existing?.value || "{}")); } catch {}
+      if (!content || typeof content !== "object" || !content.fields || typeof content.fields !== "object") content = { fields: {} };
+      content.fields = { ...content.fields, refreshPopupText: popupText };
+      for (const kind of kinds) {
+        const cap = kind.charAt(0).toUpperCase() + kind.slice(1);
+        content.fields["amountPlaceholder" + cap] = String(body.placeholders[kind]).trim();
+      }
+      statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES('minimum_withdraw_amount',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(Math.min(...kinds.map(k => Number(body.limits[k]))))));
+      statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES('withdraw_content',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(content)));
+      await env.DB.batch(statements);
+      return json({ ok: true });
+    }
 
     if (p === "/api/admin/settings" && method === "GET") {
       if (!await admin()) {
@@ -2424,6 +3083,10 @@ async function route(req, env) {
 
       if (key === "display_number" && !/^01[3-9][0-9]{8}$/.test(String(value || ""))) {
         return json({ error: "সঠিক ১১ সংখ্যার নম্বর দিন" }, 400);
+      }
+
+      if (key === "minimum_withdraw_amount" && (!Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 10000000)) {
+        return json({ error: "সর্বনিম্ন Withdrawal Amount ১ থেকে ১,০০,০০,০০০-এর মধ্যে পূর্ণসংখ্যা হতে হবে" }, 400);
       }
 
       if (key === "withdraw_content") {
@@ -2490,7 +3153,7 @@ async function route(req, env) {
         return json({ error: "Key প্রয়োজন" }, 400);
       }
 
-      const maxSettingLength = ["deposit_content", "withdraw_content", "new_player_reward_config"].includes(key) ? 16000 : 1000;
+      const maxSettingLength = ["deposit_content", "withdraw_content"].includes(key) ? 16000 : key === "deposit_page_settings" ? 24000 : 1000;
       if (String(value).length > maxSettingLength) {
         return json({ error: "Setting text limit অতিক্রম করেছে" }, 400);
       }
@@ -2504,218 +3167,36 @@ async function route(req, env) {
       return json({ ok: true });
     }
 
-
-    // ZIP frontend compatibility: additive endpoints only; preserve current Worker and D1.
-    if (p === "/api/support/threads" && method === "POST") {
-      if (!user) return json({error:"লগইন করুন"},401);
-      await env.DB.batch([
-        env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
-        env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")
-      ]);
-      const b=await req.json(),username=String(b.username||"").trim(),category=String(b.category||"").trim();
-      const allowed=["লগইন সমস্যা","ডিপোজিট সমস্যা","উইথড্র সমস্যা","গেম সংক্রান্ত সমস্যা","ব্যালেন্স সমস্যা","অ্যাকাউন্ট সমস্যা","অন্যান্য"];
-      if(username!==String(user.username||""))return json({error:"আপনার অ্যাকাউন্টের সঠিক ইউজার নাম দিন"},403);
-      if(!allowed.includes(category))return json({error:"সমস্যার ধরন নির্বাচন করুন"},400);
-      const id="CS-"+uid();
-      await env.DB.prepare("INSERT INTO support_threads(id,user_id,username,category) VALUES(?,?,?,?)").bind(id,user.id,username,category).run();
-      return json({ok:true,thread:{id,username,category,status:"open"}});
-    }
-    if (p.startsWith("/api/support/threads/") && p.endsWith("/messages") && method === "POST") {
-      if(!user)return json({error:"লগইন করুন"},401);
-      const id=decodeURIComponent(p.split("/")[4]||""),b=await req.json(),body=String(b.body||"").trim();
-      const t=await env.DB.prepare("SELECT id,status FROM support_threads WHERE id=? AND user_id=?").bind(id,user.id).first();
-      if(!t)return json({error:"এই Chat ID পাওয়া যায়নি"},404);
-      if(t.status!=="open")return json({error:"এই কথোপকথনটি বন্ধ করা হয়েছে"},409);
-      if(!body||body.length>2000)return json({error:"মেসেজ ১–২০০০ অক্ষরের মধ্যে লিখুন"},400);
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO support_messages(id,thread_id,sender_type,sender_id,body) VALUES(?,?,'user',?,?)").bind(uid(),id,user.id,body),
-        env.DB.prepare("UPDATE support_threads SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id)
-      ]);
-      return json({ok:true});
-    }
-    if (p.startsWith("/api/support/threads/") && method === "GET") {
-      await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")]);
-      if(!user)return json({error:"লগইন করুন"},401);
-      const id=decodeURIComponent(p.split("/")[4]||"");
-      const thread=await env.DB.prepare("SELECT id,username,category,status,created_at,updated_at FROM support_threads WHERE id=? AND user_id=?").bind(id,user.id).first();
-      if(!thread)return json({error:"এই Chat ID পাওয়া যায়নি"},404);
-      const rows=await env.DB.prepare("SELECT sender_type,body,created_at FROM support_messages WHERE thread_id=? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
-      await env.DB.prepare("UPDATE support_messages SET read_by_user=1 WHERE thread_id=? AND sender_type='admin'").bind(id).run();
-      return json({thread,messages:rows.results||[]});
-    }
-    if (p === "/api/admin/support/threads" && method === "GET") {
-      await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")]);
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const rows=await env.DB.prepare("SELECT t.id,t.username,t.category,t.status,t.created_at,t.updated_at,(SELECT body FROM support_messages m WHERE m.thread_id=t.id ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM support_messages m WHERE m.thread_id=t.id AND m.sender_type='user' AND m.read_by_admin=0) AS unread_admin FROM support_threads t ORDER BY t.updated_at DESC LIMIT 300").all();
-      return json({threads:rows.results||[]});
-    }
-    if (p.startsWith("/api/admin/support/threads/") && p.endsWith("/reply") && method === "POST") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const id=decodeURIComponent(p.split("/")[5]||""),b=await req.json(),body=String(b.body||"").trim();
-      const t=await env.DB.prepare("SELECT id,status FROM support_threads WHERE id=?").bind(id).first();
-      if(!t)return json({error:"Chat পাওয়া যায়নি"},404);
-      if(t.status!=="open")return json({error:"এই কথোপকথনটি বন্ধ"},409);
-      if(!body||body.length>2000)return json({error:"রিপ্লাই ১–২০০০ অক্ষরের মধ্যে লিখুন"},400);
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO support_messages(id,thread_id,sender_type,sender_id,body) VALUES(?,?,'admin',?,?)").bind(uid(),id,user.id,body),
-        env.DB.prepare("UPDATE support_threads SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id)
-      ]);
-      return json({ok:true});
-    }
-    if (p.startsWith("/api/admin/support/threads/") && method === "GET") {
-      await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS support_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,username TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS support_messages(id TEXT PRIMARY KEY,thread_id TEXT NOT NULL,sender_type TEXT NOT NULL,sender_id TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_by_admin INTEGER NOT NULL DEFAULT 0,read_by_user INTEGER NOT NULL DEFAULT 0)")]);
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const id=decodeURIComponent(p.split("/")[5]||"");
-      const thread=await env.DB.prepare("SELECT id,user_id,username,category,status,created_at,updated_at FROM support_threads WHERE id=?").bind(id).first();
-      if(!thread)return json({error:"Chat পাওয়া যায়নি"},404);
-      const rows=await env.DB.prepare("SELECT sender_type,body,created_at FROM support_messages WHERE thread_id=? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
-      await env.DB.prepare("UPDATE support_messages SET read_by_admin=1 WHERE thread_id=? AND sender_type='user'").bind(id).run();
-      return json({thread,messages:rows.results||[]});
-    }
-    if (p === "/api/withdraw-turnover" && method === "GET") {
-      if(!user)return json({error:"লগইন করুন"},401);
-      // Current TK777 API does not impose a withdrawal-turnover lock; do not invent one.
-      return json({remaining:0,isComplete:true,gameType:"General"});
-    }
-    if (p === "/api/referral/invited" && method === "GET") {
-      if(!user)return json({error:"লগইন করুন"},401);
-      await ensureSchemaOnce("referral",ensureReferralSchema,env);
-      const status=String(url.searchParams.get("status")||"all"),start=String(url.searchParams.get("start")||""),end=String(url.searchParams.get("end")||"");
-      const clauses=["r.referrer_user_id=?"],args=[user.id];
-      if(status==="qualified")clauses.push("r.reward_paid=1");else if(status==="unqualified")clauses.push("r.reward_paid=0");
-      if(/^\d{4}-\d{2}-\d{2}$/.test(start)){clauses.push("date(r.created_at)>=date(?)");args.push(start);}
-      if(/^\d{4}-\d{2}-\d{2}$/.test(end)){clauses.push("date(r.created_at)<=date(?)");args.push(end);}
-      const rows=await env.DB.prepare("SELECT u.username,r.reward_paid,r.created_at FROM referrals r JOIN users u ON u.id=r.referred_user_id WHERE "+clauses.join(" AND ")+" ORDER BY r.created_at DESC LIMIT 500").bind(...args).all();
-      const month=await env.DB.prepare("SELECT COUNT(*) AS n FROM referrals WHERE referrer_user_id=? AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')").bind(user.id).first();
-      return json({rows:rows.results||[],currentMonth:Number(month?.n||0)});
-    }
-    if (p === "/api/referral/records" && method === "GET") {
-      if(!user)return json({error:"লগইন করুন"},401);
-      const type=String(url.searchParams.get("type")||"invitation"),start=String(url.searchParams.get("start")||""),end=String(url.searchParams.get("end")||"");
-      const kinds=type==="achievement"?["referral_milestone_bonus"]:type==="invitation"?["referral_bonus"]:type==="deposit"?["deposit_rebate"]:type==="betting"?["rebate_bonus"]:[];
-      if(!kinds.length)return json({rows:[],total:0});
-      const where=["user_id=?","type IN ("+kinds.map(()=>"?").join(",")+")"],args=[user.id,...kinds];
-      if(/^\d{4}-\d{2}-\d{2}$/.test(start)){where.push("date(created_at)>=date(?)");args.push(start);}
-      if(/^\d{4}-\d{2}-\d{2}$/.test(end)){where.push("date(created_at)<=date(?)");args.push(end);}
-      const rows=await env.DB.prepare("SELECT amount,created_at FROM tk_transactions WHERE "+where.join(" AND ")+" ORDER BY created_at DESC LIMIT 500").bind(...args).all();
-      const total=await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM tk_transactions WHERE "+where.join(" AND ")).bind(...args).first();
-      return json({rows:(rows.results||[]).map(x=>({...x,username:user.username})),total:Number(total?.total||0)});
-    }
-    if (p === "/api/new-player-reward" && method === "GET") {
-      if(!user)return json({error:"লগইন করুন"},401);
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS new_player_reward_claims(user_id TEXT NOT NULL,card_key TEXT NOT NULL,claim_id TEXT NOT NULL UNIQUE,amount INTEGER NOT NULL,claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,card_key))").run();
-      const setting=await env.DB.prepare("SELECT value FROM settings WHERE key='new_player_reward_config'").first();
-      const defaults={days:7,cards:[{key:"welcome-2",amount:2,name:"নতুন সদস্যদের জন্য স্বাগত বোনাস",voucher:"WELCOME BONUS",voucherName:"Welcome Gift",description:"নতুন প্লেয়ার বোনাস",tone:"sky",enabled:true},{key:"vip-5",amount:5,name:"VIP সদস্যদের বিশেষ পুরস্কার",voucher:"REWARD VOUCHER",voucherName:"VIP Bonus",description:"VIP Privilege Bonus",tone:"rose",enabled:true},{key:"special-7",amount:7,name:"TK777-এর বিশেষ উপহার",voucher:"REWARD VOUCHER",voucherName:"Special Gift",description:"Special Gift Bonus",tone:"lime",enabled:true}]};
-      let config=defaults;try{if(setting?.value){const v=JSON.parse(setting.value);config={...defaults,...v,cards:defaults.cards.map(x=>({...x,...((v.cards||[]).find(y=>y.key===x.key)||{})}))};}}catch{}
-      const account=await env.DB.prepare("SELECT created_at FROM users WHERE id=?").bind(user.id).first(),created=Date.parse(String(account?.created_at||""));
-      const expiresAt=Number.isFinite(created)?Math.floor(created/1000)+Math.max(1,Math.min(30,Number(config.days)||7))*86400:0;
-      const claimed=await env.DB.prepare("SELECT card_key FROM new_player_reward_claims WHERE user_id=?").bind(user.id).all();
-      return json({claimed:(claimed.results||[]).map(x=>x.card_key),expiresAt,config});
-    }
-    if (p === "/api/new-player-reward/claim" && method === "POST") {
-      if(!user)return json({error:"লগইন করুন"},401);
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS new_player_reward_claims(user_id TEXT NOT NULL,card_key TEXT NOT NULL,claim_id TEXT NOT NULL UNIQUE,amount INTEGER NOT NULL,claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,card_key))").run();
-      const b=await req.json(),key=String(b.cardKey||"");
-      const setting=await env.DB.prepare("SELECT value FROM settings WHERE key='new_player_reward_config'").first();
-      let cfg={days:7,cards:[{key:"welcome-2",amount:2,enabled:true},{key:"vip-5",amount:5,enabled:true},{key:"special-7",amount:7,enabled:true}]};
-      try{if(setting?.value)cfg={...cfg,...JSON.parse(setting.value)};}catch{}
-      const card=(cfg.cards||[]).find(x=>x.key===key);
-      if(!card||card.enabled===false||!Number.isSafeInteger(Number(card.amount))||Number(card.amount)<0)return json({error:"এই বোনাসটি পাওয়া যাচ্ছে না"},404);
-      const account=await env.DB.prepare("SELECT created_at FROM users WHERE id=?").bind(user.id).first(),created=Date.parse(String(account?.created_at||"")),expires=Number.isFinite(created)?created+Math.max(1,Math.min(30,Number(cfg.days)||7))*86400000:0;
-      if(!expires||Date.now()>expires)return json({error:"বোনাসের মেয়াদ শেষ হয়েছে"},410);
-      const amount=Number(card.amount),claimId=uid();
-      const batch=await env.DB.batch([
-        env.DB.prepare("INSERT OR IGNORE INTO new_player_reward_claims(user_id,card_key,claim_id,amount) VALUES(?,?,?,?)").bind(user.id,key,claimId,amount),
-        env.DB.prepare("UPDATE users SET balance=balance+? WHERE id=? AND changes()=1").bind(amount,user.id),
-        env.DB.prepare("INSERT INTO tk_transactions(id,user_id,type,amount,balance_after,note) SELECT ?,?, 'new_user_bonus', ?, balance, ? FROM users WHERE id=? AND changes()=1").bind(uid(),user.id,amount,"New player reward: "+key,user.id)
-      ]);
-      if(Number(batch?.[0]?.meta?.changes||0)!==1)return json({error:"এই বোনাস আগেই ক্লেইম করা হয়েছে"},409);
-      const balance=await env.DB.prepare("SELECT balance FROM users WHERE id=?").bind(user.id).first();
-      return json({ok:true,amount,balance:Number(balance?.balance||0)});
-    }
-    if (p === "/api/admin/user-suspension" && method === "POST") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const b=await req.json(),target=String(b.userId||""),suspended=b.suspended===true,message=String(b.message||"").trim().slice(0,500);
-      if(!target)return json({error:"ইউজার নির্বাচন করুন"},400);
-      const targetUser=await env.DB.prepare("SELECT role FROM users WHERE id=?").bind(target).first();
-      if(!targetUser)return json({error:"ইউজার পাওয়া যায়নি"},404);
-      if(targetUser.role==="admin")return json({error:"Admin অ্যাকাউন্ট Suspend করা যাবে না"},403);
-      const result=await env.DB.prepare("UPDATE users SET suspended=?,suspension_message=? WHERE id=?").bind(suspended?1:0,suspended?message:"",target).run();
-      if(!result.meta?.changes)return json({error:"ইউজার পাওয়া যায়নি"},404);
-      if(suspended)await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(target).run();
-      return json({ok:true,suspended,message:suspended?message:""});
-    }
-    if (p === "/api/admin/game-image" && method === "POST") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const b=await req.json(),id=String(b.id||""),image=String(b.image_url||"").trim();
-      if(!id||image.length>1000||(image&&!/^https:\/\//i.test(image)))return json({error:"সঠিক HTTPS Image URL দিন"},400);
-      const result=await env.DB.prepare("UPDATE games SET image_url=? WHERE id=?").bind(image,id).run();
-      if(!result.meta?.changes)return json({error:"গেম পাওয়া যায়নি"},404);
-      return json({ok:true});
-    }
-    if (p === "/api/admin/superace-control" && method === "POST") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const b=await req.json(),winRate=Number(b.winRate),images=b.images&&typeof b.images==="object"?b.images:{},paytable=b.paytable&&typeof b.paytable==="object"?b.paytable:{};
-      if(!Number.isFinite(winRate)||winRate<0||winRate>100)return json({error:"Win Rate ০ থেকে ১০০-এর মধ্যে দিন"},400);
-      const cleanImages={};for(const [k,v] of Object.entries(images)){const value=String(v||"").trim();if(value.length>1000||(value&&!/^https:\/\//i.test(value)))return json({error:"সঠিক HTTPS Image URL দিন"},400);cleanImages[k]=value;}
-      for(const symbol of ["ace","king","queen","jack","spade","heart","diamond","club"])for(const n of [3,4,5]){const v=Number(paytable[symbol]?.[n]);if(!Number.isFinite(v)||v<0||v>1000)return json({error:"Card multiplier সঠিক নয়"},400);}
-      await env.DB.prepare("INSERT INTO settings(key,value) VALUES('superace_control',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify({winRate,images:cleanImages,paytable})).run();
-      return json({ok:true});
-    }
-    if (p === "/api/admin/vip-settings" && method === "GET") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const row=await env.DB.prepare("SELECT value FROM settings WHERE key='vip_tiers'").first();
-      const defaults=[{level:1,name:"Silver",deposit:1000,turnover:5000},{level:2,name:"Gold",deposit:5000,turnover:20000},{level:3,name:"Platinum",deposit:15000,turnover:50000},{level:4,name:"Diamond",deposit:50000,turnover:150000}];
-      let tiers=defaults;try{if(row?.value)tiers=JSON.parse(row.value);}catch{}
-      return json({tiers});
-    }
-    if (p === "/api/admin/vip-settings" && method === "POST") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const b=await req.json(),tiers=Array.isArray(b.tiers)?b.tiers:[];
-      if(tiers.length!==4||tiers.some((x,i)=>Number(x.level)!==i+1||!Number.isSafeInteger(Number(x.deposit))||Number(x.deposit)<1||!Number.isSafeInteger(Number(x.turnover))||Number(x.turnover)<1))return json({error:"চারটি VIP লেভেলের সঠিক Deposit ও Turnover দিন"},400);
-      const clean=tiers.map((x,i)=>({level:i+1,name:["Silver","Gold","Platinum","Diamond"][i],deposit:Number(x.deposit),turnover:Number(x.turnover)}));
-      await env.DB.prepare("INSERT INTO settings(key,value) VALUES('vip_tiers',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(clean)).run();
-      return json({ok:true,tiers:clean});
-    }
-    if (p === "/api/admin/withdrawal-accounts" && method === "GET") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const q=String(url.searchParams.get("q")||"").replace(/\D/g,"").slice(0,20);
-      if(q.length<3)return json({error:"কমপক্ষে ৩টি সংখ্যা দিয়ে ইউজার সার্চ করুন"},400);
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS bank_accounts (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,slot INTEGER NOT NULL,method TEXT NOT NULL,number TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,slot))").run();
-      const rows=await env.DB.prepare("SELECT u.id AS user_id,u.username,u.email,u.username AS phone,b.id,b.method,b.number,b.created_at FROM users u LEFT JOIN bank_accounts b ON b.user_id=u.id WHERE u.username LIKE ? OR u.email LIKE ? ORDER BY u.created_at DESC,b.slot ASC LIMIT 200").bind("%"+q+"%","%"+q+"%").all();
-      const grouped=new Map();for(const row of rows.results||[]){if(!grouped.has(row.user_id))grouped.set(row.user_id,{id:row.user_id,username:row.username,phone:row.phone,accounts:[]});if(row.id)grouped.get(row.user_id).accounts.push({id:row.id,method:row.method,number:row.number,created_at:row.created_at});}
-      return json({users:Array.from(grouped.values())});
-    }
-    if (p === "/api/admin/withdrawal-accounts" && method === "POST") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const b=await req.json(),id=String(b.id||"").trim();if(!id)return json({error:"সঠিক Wallet ID প্রয়োজন"},400);
-      const result=await env.DB.prepare("DELETE FROM bank_accounts WHERE id=?").bind(id).run();
-      if(!result.meta?.changes)return json({error:"নাম্বারটি পাওয়া যায়নি"},404);
-      return json({ok:true});
-    }
-    if (p === "/api/admin/withdrawal-settings" && method === "POST") {
-      if(!await admin())return json({error:"Admin access প্রয়োজন"},403);
-      const b=await req.json(),demoIds=b.demoIds||{},limits=b.limits||{},placeholders=b.placeholders||{},popupText=String(b.popupText||"").trim();
-      if(!popupText||popupText.length>180)return json({error:"Popup text ১–১৮০ অক্ষরের মধ্যে দিন"},400);
-      const statements=[];
-      for(const kind of ["bkash","nagad","rocket"]){
-        const ids=demoIds[kind],limit=Number(limits[kind]),placeholder=String(placeholders[kind]||"").trim();
-        if(!Array.isArray(ids)||ids.length>10||ids.some(x=>!/^[A-Z0-9_-]{2,32}$/.test(String(x)))||new Set(ids).size!==ids.length||!Number.isSafeInteger(limit)||limit<1||limit>10000000||!placeholder||placeholder.length>80)return json({error:"Withdrawal settings সঠিক নয়"},400);
-        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("withdraw_demo_ids_"+kind,JSON.stringify(ids)));
-        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("minimum_withdraw_amount_"+kind,String(limit)));
-        statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("withdraw_amount_placeholder_"+kind,placeholder));
-      }
-      statements.push(env.DB.prepare("INSERT INTO settings(key,value) VALUES('withdraw_refresh_popup_text',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(popupText));
-      await env.DB.batch(statements);return json({ok:true});
-    }
-
     return json({ error: "API route পাওয়া যায়নি" }, 404);
   }
 
-  return env.ASSETS.fetch(req);
+  const assetResponse = await env.ASSETS.fetch(req);
+
+  // Cache only versioned core assets; never cache HTML or API responses.
+  // The short TTL keeps repeat visits fast without making future updates stale for long.
+  if (
+    method === "GET" &&
+    assetResponse.ok &&
+    (p === "/app.js" || p === "/style.css") &&
+    url.searchParams.has("v")
+  ) {
+    const headers = new Headers(assetResponse.headers);
+    headers.set("Cache-Control", "public, max-age=60, s-maxage=60");
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers
+    });
+  }
+
+  return assetResponse;
 }
 
-async function loginUser(id, env) {
+async function loginUser(id, env, extra = {}) {
+  await env.DB.prepare("ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0").run().catch(()=>{});
+  await env.DB.prepare("ALTER TABLE users ADD COLUMN suspension_message TEXT NOT NULL DEFAULT ''").run().catch(()=>{});
+  const account=await env.DB.prepare("SELECT role,suspended,suspension_message FROM users WHERE id=?").bind(id).first();
+  if(account&&account.role!=="admin"&&Number(account.suspended)===1)return json({error:"আপনার অ্যাকাউন্টটি Suspend করা হয়েছে। কারণ: "+String(account.suspension_message||"অ্যাডমিনের সাথে যোগাযোগ করুন।"),suspensionMessage:String(account.suspension_message||"অ্যাডমিনের সাথে যোগাযোগ করুন।")},403);
   const token = b64(crypto.getRandomValues(new Uint8Array(32)));
 
   await env.DB.prepare(`
@@ -2732,7 +3213,7 @@ async function loginUser(id, env) {
     FROM users WHERE id=?
   `).bind(id).first();
 
-  return json({ token, user });
+  return json({ token, user, ...extra });
 }
 
 export default {
@@ -2747,8 +3228,7 @@ export default {
       });
 
       return json({
-        error: "Worker exception",
-        details: String(err?.message || err)
+        error: "সার্ভারে সাময়িক সমস্যা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"
       }, 500);
     }
   }
