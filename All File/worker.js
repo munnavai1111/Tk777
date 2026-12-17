@@ -233,9 +233,16 @@ async function ensureRebateSchema(env){
     env.DB.prepare("CREATE TRIGGER signup_bonus_turnover_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN UPDATE signup_bonus_turnovers SET completed_turnover=MIN(required_turnover,completed_turnover+MAX(0,NEW.bet_amount)),updated_at=CURRENT_TIMESTAMP WHERE user_id=NEW.user_id; END"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS deposit_turnover_events (id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,amount REAL NOT NULL,eligible_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',credited_at TEXT)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_turnover_events_due ON deposit_turnover_events(user_id,status,eligible_at)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS bonus_turnovers (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,required_total REAL NOT NULL DEFAULT 0,completed_total REAL NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS bonus_turnover_credits (transaction_id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,amount REAL NOT NULL,required_turnover REAL NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    env.DB.prepare("CREATE TRIGGER IF NOT EXISTS bonus_turnover_credit_account AFTER INSERT ON bonus_turnover_credits BEGIN INSERT INTO bonus_turnovers(user_id,required_total,completed_total) VALUES(NEW.user_id,NEW.required_turnover,0) ON CONFLICT(user_id) DO UPDATE SET required_total=bonus_turnovers.required_total+excluded.required_total,updated_at=CURRENT_TIMESTAMP; END"),
+    env.DB.prepare("CREATE TRIGGER IF NOT EXISTS bonus_turnover_on_transaction AFTER INSERT ON tk_transactions WHEN NEW.amount>0 AND NEW.type IN ('coin_bonus','referral_bonus','referral_milestone_bonus','admin_adjustment','admin_balance_set','bonus','new_user_bonus','mission_bonus','new_player_reward') BEGIN INSERT OR IGNORE INTO bonus_turnover_credits(transaction_id,user_id,amount,required_turnover) VALUES(NEW.id,NEW.user_id,NEW.amount,NEW.amount*3); END"),
+    env.DB.prepare("DROP TRIGGER IF EXISTS bonus_turnover_on_game_round"),
+    env.DB.prepare("CREATE TRIGGER bonus_turnover_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN UPDATE bonus_turnovers SET completed_total=MIN(required_total,completed_total+MAX(0,NEW.bet_amount)),updated_at=CURRENT_TIMESTAMP WHERE user_id=NEW.user_id; END"),
     env.DB.prepare("DROP TRIGGER IF EXISTS deposit_turnover_on_game_round"),
-    env.DB.prepare("CREATE TRIGGER deposit_turnover_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN INSERT OR IGNORE INTO deposit_turnovers(user_id,required_total,completed_total) VALUES(NEW.user_id,0,0); INSERT INTO deposit_turnover_events(id,user_id,amount,eligible_at) VALUES(lower(hex(randomblob(16))),NEW.user_id,NEW.bet_amount,datetime('now','+1 minute')); END")
+    env.DB.prepare("CREATE TRIGGER deposit_turnover_on_game_round AFTER INSERT ON game_rounds WHEN NEW.bet_amount>0 BEGIN INSERT OR IGNORE INTO deposit_turnovers(user_id,required_total,completed_total) VALUES(NEW.user_id,0,0); UPDATE deposit_turnovers SET completed_total=MIN(required_total,completed_total+MAX(0,NEW.bet_amount)),updated_at=CURRENT_TIMESTAMP WHERE user_id=NEW.user_id; END")
   ]);
+  await env.DB.prepare("INSERT OR IGNORE INTO bonus_turnover_credits(transaction_id,user_id,amount,required_turnover) SELECT id,user_id,amount,amount*3 FROM tk_transactions WHERE amount>0 AND type IN ('coin_bonus','referral_bonus','referral_milestone_bonus','admin_adjustment','admin_balance_set','bonus','new_user_bonus','mission_bonus','new_player_reward')").run();
   await env.DB.prepare("INSERT OR IGNORE INTO rebate_accounts(user_id,pending_paisa) SELECT user_id,CAST(ROUND(COALESCE(SUM(bet_amount),0)) AS INTEGER) FROM game_rounds GROUP BY user_id").run();
 }
 async function applyMaturedDepositTurnover(env,userId){
@@ -1045,12 +1052,15 @@ async function route(req, env) {
       await applyMaturedDepositTurnover(env,user.id);
       const row = await env.DB.prepare("SELECT required_total,completed_total FROM deposit_turnovers WHERE user_id=?").bind(user.id).first();
       const bonus = await env.DB.prepare("SELECT required_turnover,completed_turnover FROM signup_bonus_turnovers WHERE user_id=?").bind(user.id).first();
+      const otherBonus = await env.DB.prepare("SELECT required_total,completed_total FROM bonus_turnovers WHERE user_id=?").bind(user.id).first();
       const depositRequired = Math.max(0, Number(row?.required_total || 0));
       const depositCompleted = Math.min(depositRequired, Math.max(0, Number(row?.completed_total || 0)));
       const bonusRequired = Math.max(0, Number(bonus?.required_turnover || 0));
       const bonusCompleted = Math.min(bonusRequired, Math.max(0, Number(bonus?.completed_turnover || 0)));
-      const required = depositRequired + bonusRequired;
-      const completed = depositCompleted + bonusCompleted;
+      const otherBonusRequired = Math.max(0, Number(otherBonus?.required_total || 0));
+      const otherBonusCompleted = Math.min(otherBonusRequired, Math.max(0, Number(otherBonus?.completed_total || 0)));
+      const required = depositRequired + bonusRequired + otherBonusRequired;
+      const completed = depositCompleted + bonusCompleted + otherBonusCompleted;
       const remaining = Math.max(0, required - completed);
       return json({
         gameType: "General",
@@ -1116,14 +1126,16 @@ async function route(req, env) {
       await applyMaturedDepositTurnover(env,user.id);
       const turnover=await env.DB.prepare("SELECT required_total,completed_total FROM deposit_turnovers WHERE user_id=?").bind(user.id).first();
       const bonusTurnover=await env.DB.prepare("SELECT required_turnover,completed_turnover FROM signup_bonus_turnovers WHERE user_id=?").bind(user.id).first();
+      const otherBonusTurnover=await env.DB.prepare("SELECT required_total,completed_total FROM bonus_turnovers WHERE user_id=?").bind(user.id).first();
       const depositRemaining=Math.max(0,Number(turnover?.required_total||0)-Number(turnover?.completed_total||0));
       const bonusRemaining=Math.max(0,Number(bonusTurnover?.required_turnover||0)-Number(bonusTurnover?.completed_turnover||0));
-      const turnoverRemaining=depositRemaining+bonusRemaining;
+      const otherBonusRemaining=Math.max(0,Number(otherBonusTurnover?.required_total||0)-Number(otherBonusTurnover?.completed_total||0));
+      const turnoverRemaining=depositRemaining+bonusRemaining+otherBonusRemaining;
       if(turnoverRemaining>0.009){
-        const message=bonusRemaining>0.009
-          ? "নতুন প্লেয়ার বোনাসের টার্নওভার সম্পন্ন হয়নি। বাকি "+bonusRemaining.toFixed(2)+" টাকা।"
+        const message=bonusRemaining+otherBonusRemaining>0.009
+          ? "বোনাসের টার্নওভার সম্পন্ন হয়নি। বাকি "+(bonusRemaining+otherBonusRemaining).toFixed(2)+" টাকা।"
           : "ডিপোজিট টার্নওভার সম্পন্ন হয়নি। বাকি "+depositRemaining.toFixed(2)+" টাকা।";
-        return json({error:message,turnoverRemaining,bonusRemaining,depositRemaining},400);
+        return json({error:message,turnoverRemaining,bonusRemaining:bonusRemaining+otherBonusRemaining,depositRemaining},400);
       }
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_withdrawals (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT)").run();
       try {
