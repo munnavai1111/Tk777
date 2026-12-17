@@ -1444,6 +1444,10 @@ async function loadWithdrawRequests(){
 function showWithdrawRequestPopup(message){const popup=document.getElementById('withdrawRequestPopup'),text=document.getElementById('withdrawRequestPopupText');if(text)text.textContent=String(message||'');if(popup)popup.hidden=false;}
 function closeWithdrawRequestPopup(){const popup=document.getElementById('withdrawRequestPopup');if(popup)popup.hidden=true;}
 async function submitWithdrawRequest(){
+ try{
+  const eligibility=await api('/withdraw-eligibility');
+  if(eligibility&&eligibility.allowed===false){showWithdrawRequestPopup('উইথড্র করার জন্য প্রথমে ১ টি ডিপজিট সম্পুর্ন করুন');return;}
+ }catch(e){showWithdrawRequestPopup(e.message||'Withdraw eligibility যাচাই করা যায়নি।');return;}
  const amount=Number(document.getElementById('withdrawCoinAmount')?.value);
  const password=String(document.getElementById('withdrawPassword')?.value||'');
  if(!selectedWithdrawMethod){showWithdrawRequestPopup(withdrawText('chooseMethodError'));return;}
