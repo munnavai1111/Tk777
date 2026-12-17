@@ -3215,3 +3215,8 @@ body.withdraw-modal-open{overflow:hidden!important}
 .admin-nav-list button[style*="#d71920"]{border-color:#f1a0a0!important;background:linear-gradient(145deg,#e52d35,#a90e20)!important;color:#fff!important}
 .admin-nav-list button[style*="#1769e0"]{border-color:#9ec8ff!important;background:linear-gradient(145deg,#3188ff,#1249a8)!important;color:#fff!important}
 @media(max-width:360px){.admin-nav-list{gap:7px!important}.admin-nav-list button{min-height:58px!important;padding:9px 6px!important;font-size:11.5px!important}}
+
+
+/* Remarks: fit the available row first; tap to reveal the complete text. */
+.tk-history-remark{display:inline-block;max-width:100%;font-weight:800;vertical-align:bottom;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
+.tk-history-remark.expanded{display:block;max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;cursor:pointer;}
