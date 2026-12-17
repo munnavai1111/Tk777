@@ -1029,6 +1029,16 @@ async function route(req, env) {
       return json({ ok: true });
     }
 
+    if (p === "/api/withdraw-eligibility" && method === "GET") {
+      if (!user) return json({ error: "লগইন করুন" }, 401);
+      const setting = await env.DB.prepare("SELECT value FROM settings WHERE key='first_deposit_withdraw_gate'").first();
+      const enabled = String(setting?.value ?? "1") !== "0";
+      if (!enabled) return json({ allowed: true, gateEnabled: false });
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const approved = await env.DB.prepare("SELECT id FROM demo_deposits WHERE user_id=? AND status='accepted' LIMIT 1").bind(user.id).first();
+      return json({ allowed: !!approved, gateEnabled: true, error: approved ? "" : "উইথড্র করার জন্য প্রথমে ১ টি ডিপজিট সম্পুর্ন করুন" });
+    }
+
     if (p === "/api/withdraw-turnover" && method === "GET") {
       if (!user) return json({ error: "লগইন করুন" }, 401);
       await ensureSchemaOnce("rebate", ensureRebateSchema, env);
@@ -1065,6 +1075,13 @@ async function route(req, env) {
 
     if (p === "/api/withdraw-requests" && method === "POST") {
       if (!user) return json({ error: "লগইন করুন" }, 401);
+      const withdrawGateSetting = await env.DB.prepare("SELECT value FROM settings WHERE key='first_deposit_withdraw_gate'").first();
+      const firstDepositGateEnabled = String(withdrawGateSetting?.value ?? "1") !== "0";
+      if (firstDepositGateEnabled) {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS demo_deposits (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,method TEXT NOT NULL,amount INTEGER NOT NULL,demo_reference TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        const approvedDeposit = await env.DB.prepare("SELECT id FROM demo_deposits WHERE user_id=? AND status='accepted' LIMIT 1").bind(user.id).first();
+        if (!approvedDeposit) return json({ error: "উইথড্র করার জন্য প্রথমে ১ টি ডিপজিট সম্পুর্ন করুন" }, 403);
+      }
       const body = await req.json();
       const methodName = String(body.method || "").replace(/^Demo\s+/i, "");
       const amount = Number(body.amount);
