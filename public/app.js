@@ -1865,6 +1865,10 @@ function openDepositPaymentPage(){
  document.body.appendChild(p);
 }
 function showCashOutDisabledPopup(){
+ const notice=depositPageSettings.cashOutNotice||{};
+ if(notice.enabled===false)return;
+ const message=String(notice.message||'ক্যাশ আউট বন্ধ আছে, সেন্ড মানি করুন').slice(0,300);
+ const duration=Math.max(1000,Math.min(30000,Number(notice.duration)||3500));
  const old=document.getElementById('tkCashOutDisabledPopup');if(old)old.remove();
  if(!document.getElementById('tkCashOutPopupStyle')){
   const style=document.createElement('style');style.id='tkCashOutPopupStyle';
@@ -1873,11 +1877,12 @@ function showCashOutDisabledPopup(){
  }
  const overlay=document.createElement('div');overlay.id='tkCashOutDisabledPopup';
  overlay.style.cssText='position:fixed;inset:0;z-index:100005;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.12)';
- overlay.innerHTML='<div role="alert" style="position:relative;max-width:300px;width:100%;box-sizing:border-box;background:#fff;border:2px solid #e00000;border-radius:12px;padding:22px 20px;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.16);color:#222;font-size:17px;font-weight:600;line-height:1.6;animation:tkCashOutPopupIn .32s ease-out both">ক্যাশ আউট বন্ধ আছে,<br><span style="color:#e00000;font-size:1.18em;font-weight:800">সেন্ড মানি</span> করুন</div>';
+ const safeMessage=esc(message).replace(/সেন্ড মানি/g,'<span style="color:#e00000;font-size:1.18em;font-weight:800">সেন্ড মানি</span>');
+ overlay.innerHTML='<div role="alert" style="position:relative;max-width:300px;width:100%;box-sizing:border-box;background:#fff;border:2px solid #e00000;border-radius:12px;padding:22px 20px;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.16);color:#222;font-size:17px;font-weight:600;line-height:1.6;animation:tkCashOutPopupIn .32s ease-out both">'+safeMessage+'</div>';
  document.body.appendChild(overlay);
  const close=()=>{if(!overlay.isConnected)return;overlay.firstElementChild.style.animation='tkCashOutPopupOut .18s ease-in both';setTimeout(()=>overlay.remove(),180);};
  overlay.addEventListener('click',close,{once:true});
- setTimeout(close,3500);
+ setTimeout(close,duration);
 }
 function renderDepositExternalPage(amount,m,kind,wallet,img){
  const brand=kind==='bkash'?'BKASH Deposit':kind==='nagad'?'NAGAD Deposit':'USDT Deposit';
