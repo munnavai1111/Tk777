@@ -3207,3 +3207,11 @@ body.withdraw-modal-open{overflow:hidden!important}
 
 /* Signup bonus popup close control: move it closer to the top edge. */
 #tk777SignupBonusPopup .bonus-close{top:2px;right:2px;width:28px;height:28px}
+
+/* TK777 Admin Dashboard: premium two-column VIP button layout */
+.admin-nav-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:10px!important;margin:16px 0 20px!important}
+.admin-nav-list button{box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:62px!important;padding:11px 9px!important;justify-content:center!important;text-align:center!important;font-size:12.5px!important;line-height:1.35!important;letter-spacing:.15px!important;border:1px solid rgba(226,194,112,.58)!important;border-radius:13px!important;background:linear-gradient(145deg,#123d39 0%,#0b5149 48%,#082f2d 100%)!important;color:#fff4d5!important;box-shadow:0 5px 14px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,239,190,.16),inset 0 -2px 0 rgba(0,0,0,.15)!important}
+.admin-nav-list button:after{margin-left:5px!important;flex:0 0 auto!important;color:#f4d17c!important;font-size:19px!important}
+.admin-nav-list button[style*="#d71920"]{border-color:#f1a0a0!important;background:linear-gradient(145deg,#e52d35,#a90e20)!important;color:#fff!important}
+.admin-nav-list button[style*="#1769e0"]{border-color:#9ec8ff!important;background:linear-gradient(145deg,#3188ff,#1249a8)!important;color:#fff!important}
+@media(max-width:360px){.admin-nav-list{gap:7px!important}.admin-nav-list button{min-height:58px!important;padding:9px 6px!important;font-size:11.5px!important}}
